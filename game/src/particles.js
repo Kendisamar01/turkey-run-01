@@ -1,100 +1,206 @@
-import { HUES, SPECS } from './config.js';
+import { SPECS } from './config.js';
 
-const KINDS = {
-  feather: { color: HUES.featherLight, size: 9, gravity: 120, drag: 1.4 },
-  grain: { color: HUES.goldLight, size: 5, gravity: 210, drag: 1.1 },
-  dust: { color: '#c7a98c', size: 12, gravity: -12, drag: 2.4 },
-  bubble: { color: HUES.cider, size: 6, gravity: -110, drag: 1.2 },
-  spark: { color: HUES.gold, size: 4, gravity: 40, drag: 0.9 },
-  ring: { color: HUES.cream, size: 18, gravity: 0, drag: 0 },
-  streak: { color: HUES.creamDim, size: 3, gravity: 0, drag: 0.4 }
-};
+const SHAPES = new Set(['spark', 'dust', 'leaf', 'crumb', 'ring', 'trail', 'smoke']);
+const TRAIL_COLORS = ['#ffdb8a', '#fff0c0', '#e69b55', '#9c5b42'];
 
-export function makeParticles() {
-  const items = [];
+export function createParticles() {
+  const particles = [];
+  const trails = [];
 
-  function add(particle) {
-    items.push(particle);
-    if (items.length > SPECS.particleCap) items.splice(0, items.length - SPECS.particleCap);
-  }
+  const keep = () => {
+    if (particles.length > SPECS.particleCap) particles.splice(0, particles.length - SPECS.particleCap);
+    if (trails.length > 80) trails.splice(0, trails.length - 80);
+  };
 
-  function spew(kind, x, y, count, options) {
-    const config = KINDS[kind] || KINDS.spark;
-    const angle = options && options.angle !== undefined ? options.angle : -Math.PI / 2;
-    const spread = options && options.spread !== undefined ? options.spread : Math.PI * 2;
-    const speed = options && options.speed !== undefined ? options.speed : 220;
-    const life = options && options.life !== undefined ? options.life : 0.75;
-    const color = options && options.color !== undefined ? options.color : config.color;
-    const size = options && options.size !== undefined ? options.size : config.size;
-    for (let i = 0; i < count; i += 1) {
-      const direction = angle + (Math.random() - 0.5) * spread;
-      const pace = speed * (0.45 + Math.random() * 0.85);
+  const add = (particle) => {
+    if (!SHAPES.has(particle.shape)) particle.shape = 'spark';
+    particles.push({
+      x: particle.x,
+      y: particle.y,
+      vx: particle.vx || 0,
+      vy: particle.vy || 0,
+      life: particle.life || 0.6,
+      ttl: particle.ttl || particle.life || 0.6,
+      size: particle.size || 3,
+      color: particle.color || '#fff3d6',
+      shape: particle.shape,
+      spin: particle.spin || 0,
+      rot: particle.rot || 0,
+      gravity: particle.gravity || 0,
+      drag: particle.drag === undefined ? 0.9 : particle.drag,
+      glow: particle.glow || 0
+    });
+    keep();
+  };
+
+  const burst = (count, x, y, type, palette) => {
+    const colors = palette || ['#fff3d6', '#f6bd55', '#e9a85c'];
+    for (let index = 0; index < count; index += 1) {
+      const angle = Math.random() * Math.PI * 2;
+      const speed = 60 + Math.random() * (type === 'smoke' ? 180 : 250);
       add({
-        kind,
-        x: x + (Math.random() - 0.5) * (options && options.jitter ? options.jitter : 18),
-        y: y + (Math.random() - 0.5) * (options && options.jitter ? options.jitter : 18),
-        vx: Math.cos(direction) * pace + (options && options.drift ? options.drift : 0),
-        vy: Math.sin(direction) * pace,
-        life: life * (0.6 + Math.random() * 0.8),
-        span: life,
-        size: size * (0.65 + Math.random() * 0.8),
-        color,
-        rot: Math.random() * Math.PI * 2,
+        x,
+        y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - (type === 'spark' ? 60 : 0),
+        life: 0.35 + Math.random() * 0.55,
+        size: 2 + Math.random() * (type === 'crumb' ? 5 : 4),
+        color: colors[index % colors.length],
+        shape: type === 'smoke' ? 'smoke' : type === 'leaf' ? 'leaf' : type === 'crumb' ? 'crumb' : 'spark',
         spin: (Math.random() - 0.5) * 9,
-        gravity: config.gravity,
-        drag: config.drag
+        gravity: type === 'leaf' ? 70 : type === 'smoke' ? -22 : 210,
+        drag: type === 'smoke' ? 0.96 : 0.9,
+        glow: type === 'spark' ? 0.7 : 0
       });
     }
-  }
+  };
+
+  const ring = (x, y, color, count) => {
+    const total = count || 18;
+    for (let index = 0; index < total; index += 1) {
+      const angle = (index / total) * Math.PI * 2;
+      add({
+        x,
+        y,
+        vx: Math.cos(angle) * 230,
+        vy: Math.sin(angle) * 190,
+        life: 0.42,
+        size: 3,
+        color,
+        shape: 'ring',
+        gravity: 0,
+        drag: 0.92,
+        glow: 0.5
+      });
+    }
+  };
+
+  const wash = (x, y, color, count) => {
+    const total = count || 12;
+    for (let index = 0; index < total; index += 1) {
+      add({
+        x: x + (Math.random() - 0.5) * 80,
+        y: y + (Math.random() - 0.5) * 40,
+        vx: (Math.random() - 0.5) * 120,
+        vy: -60 - Math.random() * 160,
+        life: 0.7 + Math.random() * 0.4,
+        size: 5 + Math.random() * 7,
+        color,
+        shape: 'smoke',
+        gravity: -18,
+        drag: 0.97,
+        glow: 0.2
+      });
+    }
+  };
+
+  const leafBurst = (x, y, count) => burst(count || 16, x, y, 'leaf', ['#d8894d', '#e9a85c', '#a75e3d', '#f6bd55']);
+
+  const trail = (x, y, type) => {
+    trails.push({
+      x,
+      y,
+      type,
+      life: type === 'glide' ? 0.38 : 0.28,
+      ttl: type === 'glide' ? 0.38 : 0.28,
+      color: TRAIL_COLORS[Math.floor(Math.random() * TRAIL_COLORS.length)],
+      size: 3 + Math.random() * 4
+    });
+    keep();
+  };
+
+  const update = (dt) => {
+    for (let index = particles.length - 1; index >= 0; index -= 1) {
+      const particle = particles[index];
+      particle.life -= dt;
+      if (particle.life <= 0) {
+        particles.splice(index, 1);
+        continue;
+      }
+      const damping = Math.pow(particle.drag, dt * 60);
+      particle.vx *= damping;
+      particle.vy = particle.vy * damping + particle.gravity * dt;
+      particle.x += particle.vx * dt;
+      particle.y += particle.vy * dt;
+      particle.rot += particle.spin * dt;
+    }
+    for (let index = trails.length - 1; index >= 0; index -= 1) {
+      const mark = trails[index];
+      mark.life -= dt;
+      mark.y -= dt * 24;
+      if (mark.life <= 0) trails.splice(index, 1);
+    }
+  };
+
+  const drawMark = (ctx, mark, scrollX) => {
+    const alpha = Math.max(0, mark.life / mark.ttl);
+    ctx.globalAlpha = alpha * 0.72;
+    ctx.fillStyle = mark.color;
+    ctx.beginPath();
+    ctx.ellipse(mark.x - scrollX, mark.y, mark.size, mark.size * 0.45, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  };
+
+  const draw = (ctx, scrollX) => {
+    ctx.save();
+    for (const mark of trails) drawMark(ctx, mark, scrollX || 0);
+    for (const particle of particles) {
+      const alpha = Math.max(0, particle.life / particle.ttl);
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = particle.color;
+      ctx.strokeStyle = particle.color;
+      const x = particle.x - (scrollX || 0);
+      const y = particle.y;
+      if (particle.glow) {
+        ctx.shadowBlur = 12 * particle.glow * alpha;
+        ctx.shadowColor = particle.color;
+      }
+      if (particle.shape === 'ring') {
+        ctx.globalAlpha = alpha * 0.85;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(x, y, particle.size * (1 + (1 - alpha) * 2.4), 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (particle.shape === 'leaf') {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(particle.rot);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, particle.size * 1.7, particle.size * 0.65, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      } else if (particle.shape === 'smoke') {
+        ctx.globalAlpha = alpha * 0.28;
+        ctx.beginPath();
+        ctx.arc(x, y, particle.size * (1.4 - alpha * 0.4), 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(particle.rot);
+        ctx.fillRect(-particle.size * 0.5, -particle.size * 0.5, particle.size, particle.size);
+        ctx.restore();
+      }
+      ctx.shadowBlur = 0;
+    }
+    ctx.globalAlpha = 1;
+    ctx.restore();
+  };
 
   return {
-    items,
-    spew,
-    featherBurst(x, y, count) {
-      spew('feather', x, y, count || 9, { speed: 260, life: 1.1, spread: Math.PI * 2 });
-    },
-    grainBurst(x, y, count) {
-      spew('grain', x, y, count || 14, { speed: 300, life: 0.8, spread: Math.PI * 2 });
-    },
-    dustCloud(x, y, count) {
-      spew('dust', x, y, count || 12, { speed: 180, life: 0.7, spread: Math.PI * 2 });
-    },
-    streakCloud(x, y, count) {
-      spew('streak', x, y, count || 10, { speed: 420, life: 0.34, angle: Math.PI, spread: 0.55, drift: -180 });
-    },
-    ciderBubbles(x, y, count) {
-      spew('bubble', x, y, count || 13, { speed: 180, life: 0.85, spread: Math.PI * 2 });
-    },
-    pepperBlast(x, y, count) {
-      spew('spark', x, y, count || 20, { speed: 430, life: 0.55, color: HUES.pepper, spread: Math.PI * 2 });
-    },
-    smashBurst(x, y, count) {
-      spew('spark', x, y, count || 16, { speed: 480, life: 0.48, color: HUES.goldLight, spread: Math.PI * 2 });
-    },
-    cackleBurst(x, y, count) {
-      spew('spark', x, y, count || 26, { speed: 520, life: 0.72, color: HUES.goldLight, spread: Math.PI * 2 });
-      spew('feather', x, y, 8, { speed: 300, life: 1.15, spread: Math.PI * 2 });
-      add({ kind: 'ring', x, y, vx: 0, vy: 0, life: 0.6, span: 0.6, size: 26, color: HUES.goldLight, rot: 0, spin: 0, gravity: 0, drag: 0 });
-    },
-    halo(x, y, color, size) {
-      add({ kind: 'ring', x, y, vx: 0, vy: 0, life: 0.5, span: 0.5, size: size || 22, color: color || HUES.cream, rot: 0, spin: 0, gravity: 0, drag: 0 });
-    },
-    move(dt) {
-      for (let i = items.length - 1; i >= 0; i -= 1) {
-        const particle = items[i];
-        particle.life -= dt;
-        if (particle.life <= 0) {
-          items.splice(i, 1);
-          continue;
-        }
-        particle.vy += particle.gravity * dt;
-        const slowdown = Math.max(0, 1 - particle.drag * dt);
-        particle.vx *= slowdown;
-        particle.vy *= slowdown;
-        particle.x += particle.vx * dt;
-        particle.y += particle.vy * dt;
-        particle.rot += particle.spin * dt;
-      }
+    particles,
+    trails,
+    burst,
+    ring,
+    wash,
+    leafBurst,
+    trail,
+    update,
+    draw,
+    drawWorld: draw,
+    snapshot() {
+      return { count: particles.length, trails: trails.length };
     }
   };
 }

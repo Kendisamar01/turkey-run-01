@@ -1,142 +1,146 @@
-import { HUES, SPECS } from '../config.js';
-import { drawTurkey } from './actors.js';
-import { circle, glowLabel, label, leaf, panel, star, strokeLine } from './draw-utils.js';
+import { HUES } from '../config.js';
+import { circle, ellipse, featherShape, glowLabel, label, panel, star, strokeLine } from './draw-utils.js';
 
-function titleActor(clock) {
-  const hover = 412 + Math.sin(clock * 1.8) * 7;
-  return {
-    x: 640, y: hover, groundY: hover, vx: 30, vy: 0,
-    veiled: false, veilLeft: 0, burstLeft: 0, dodge: 0, grace: 0,
-    guard: 0, guardFlash: 0, lean: 0.08,
-    wing: clock * 7, stride: clock * 3, bob: clock * 3.2
-  };
-}
-
-function quietPowers() {
-  return {
-    power: { golden: 0 },
-    frenzy: { active: 0 },
-    soar: { active: 0, lift: 0 },
-    rush: { active: 0 },
-    cackle: { active: 0 },
-    fan: { active: 0 }
-  };
-}
-
-function box(ctx, x, y, w, h, fill) {
-  const r = 7;
+function hero(ctx, clock) {
+  const hover = Math.sin(clock * 2.1) * 7;
+  ctx.save();
+  ctx.translate(640, 392 + hover);
+  for (let index = 0; index < 7; index += 1) {
+    ctx.save();
+    ctx.translate(-34, 4);
+    ctx.rotate(-1.4 + index * 0.44 + Math.sin(clock * 4 + index) * 0.05);
+    featherShape(ctx, 34 + (index % 2) * 8, index % 2 ? HUES.feather : HUES.featherLight, 'rgba(90,52,45,.3)');
+    ctx.restore();
+  }
+  ellipse(ctx, 0, 4, 44, 37, '#8f5b46', '#5b382f', 3);
+  ellipse(ctx, -4, -4, 36, 28, '#b87a50');
+  ellipse(ctx, 28, -34, 18, 20, '#c98c5a', '#7d4d3a', 2);
+  circle(ctx, 35, -39, 3.2, HUES.ink);
+  ctx.fillStyle = HUES.gold;
   ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.lineTo(x + w - r, y);
-  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-  ctx.lineTo(x + w, y + h);
-  ctx.lineTo(x, y + h);
-  ctx.lineTo(x, y + r);
-  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.moveTo(43, -34);
+  ctx.lineTo(60, -30);
+  ctx.lineTo(43, -26);
   ctx.closePath();
-  ctx.fillStyle = fill;
   ctx.fill();
+  ctx.strokeStyle = HUES.berry;
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.moveTo(32, -50);
+  ctx.quadraticCurveTo(43, -58, 38, -68);
+  ctx.stroke();
+  ctx.save();
+  ctx.rotate(Math.sin(clock * 7) * 0.3);
+  ellipse(ctx, -2, 0, 24, 14, '#d29a67', '#7d4d3a', 2, -0.2);
+  ctx.restore();
+  ctx.restore();
+}
+
+function quietPowers(run) {
+  run.frenzy.active = 0;
+  run.soar.active = 0;
+  run.soar.lift = 0;
+  run.rush.active = 0;
+  run.cackle.active = 0;
+  run.glide.active = 0;
+  run.glide.trail.length = 0;
+  run.fan.active = 0;
+  run.fan.wings.length = 0;
+  run.spin.active = 0;
+  run.volley.active = 0;
+  run.volley.pods.length = 0;
+  run.feast.active = 0;
+  run.feast.kernels.length = 0;
 }
 
 export function drawTitle(ctx, run, clock, ui) {
-  const narrow = ui.w < 600;
-  const cx = ui.w / 2;
+  quietPowers(run);
   ctx.save();
-  ctx.fillStyle = 'rgba(20,12,18,0.68)';
-  ctx.fillRect(0, 0, ui.w, 800);
-  for (let i = 0; i < 18; i += 1) {
-    const dx = ((i * 137 + clock * (22 + i * 2)) % (ui.w + 80)) - 40;
-    const dy = 90 + ((i * 83) % 620) + Math.sin(clock + i) * 14;
-    leaf(ctx, dx, dy, 7 + (i % 3) * 3, clock * 0.6 + i, i % 2 ? 'rgba(246,189,85,0.3)' : 'rgba(239,143,158,0.25)');
+  ctx.fillStyle = 'rgba(18,11,18,.66)';
+  ctx.fillRect(0, 0, ui.w, ui.h);
+  const cx = ui.w / 2;
+  const compact = ui.w < 600;
+  if (compact) {
+    ctx.translate(cx - 640, 54);
+    ctx.scale(0.62, 0.62);
   }
-  ctx.translate(cx - 640, narrow ? 60 : 0);
-  ctx.scale(narrow ? 0.62 : 1, narrow ? 0.62 : 1);
-
-  glowLabel(ctx, 'THE GREAT', 640, 138, 44, HUES.cream, 'center', 12);
-  glowLabel(ctx, 'GOBBLE GETAWAY', 640, 210 + Math.sin(clock * 2.2) * 5, 82, HUES.goldLight, 'center', 28);
-  label(ctx, 'One turkey. One farmer. Nine hundred metres to freedom.', 640, 274, 21, HUES.creamDim, 'center');
-  drawTurkey(ctx, titleActor(clock), quietPowers(), clock);
-
-  circle(ctx, 188, 362 + Math.sin(clock * 1.2) * 3, 34, '#8e6036', '#5b3c2a', 3);
-  box(ctx, 164, 318, 48, 22, '#a87045');
-  label(ctx, '!', 188, 330, 26, HUES.bad, 'center', true);
-  star(ctx, 1052, 330, 12 + Math.sin(clock * 3) * 3, 5, 'rgba(246,189,85,0.75)');
-  star(ctx, 1090, 390, 8, 5, 'rgba(255,224,154,0.5)');
-
-  panel(ctx, 364, 500, 552, 116, 'rgba(24,14,21,0.78)', 'rgba(246,189,85,0.42)', 16);
-  label(ctx, 'MOVE  Arrows / WASD', 392, 528, 17, HUES.cream, 'left', true);
-  label(ctx, 'HIDE  Space', 392, 558, 17, HUES.cream, 'left', true);
-  label(ctx, 'DASH  Shift', 680, 528, 17, HUES.cream, 'left', true);
-  label(ctx, 'DECOY  F', 680, 558, 17, HUES.cream, 'left', true);
-  label(ctx, 'FRENZY G   SOAR X   CACKLE V', 640, 590, 15, HUES.goldLight, 'center', true);
-  label(ctx, 'GLIDE N   FEATHER FAN K   HUSK J', 640, 610, 15, HUES.goldLight, 'center', true);
-  label(ctx, 'Chili peppers trigger Rush', 640, 628, 11, HUES.creamDim, 'center');
-
-  const beat = 1 + Math.sin(clock * 4) * 0.04;
+  glowLabel(ctx, 'THE GREAT', 640, 158, 42, HUES.goldLight, 'center', 20);
+  glowLabel(ctx, 'GOBBLE GETAWAY', 640, 218, 62, HUES.cream, 'center', 26);
+  label(ctx, 'One turkey. One farmer. Nine hundred metres to freedom.', 640, 268, 17, HUES.creamDim, 'center');
+  hero(ctx, clock);
+  panel(ctx, 438, 506, 404, 112, 'rgba(25,15,23,.72)', 'rgba(255,224,154,.3)', 16);
+  label(ctx, 'MOVE Arrows / WASD     HIDE Space', 640, 527, 14, HUES.creamDim, 'center', true);
+  label(ctx, 'DASH Shift   DECOY F   GOBBLE G   SOAR X', 640, 553, 14, HUES.creamDim, 'center', true);
+  label(ctx, 'CACKLE V   GLIDE N   FAN K   BERRY Z', 640, 578, 13, HUES.goldLight, 'center', true);
+  label(ctx, 'NEW! HARVEST FEAST · Y · auto-gather + 2.6x', 640, 600, 13, HUES.pumpkinLight, 'center', true);
+  const pulse = 1 + Math.sin(clock * 3.6) * 0.035;
   ctx.save();
   ctx.translate(640, 668);
-  ctx.scale(beat, beat);
-  panel(ctx, -152, -30, 304, 60, 'rgba(246,189,85,0.94)', '#7a4d25', 16);
-  label(ctx, 'PRESS ENTER / TAP TO RUN', 0, 0, 21, HUES.ink, 'center', true);
+  ctx.scale(pulse, pulse);
+  panel(ctx, -152, -30, 304, 60, 'rgba(246,189,85,.22)', HUES.goldLight, 30);
+  label(ctx, 'PRESS ENTER OR TAP TO RUN', 0, 0, 18, HUES.cream, 'center', true);
   ctx.restore();
-  label(ctx, `BEST ${String(Math.round(run.best)).padStart(6, '0')}`, 640, 744, 16, HUES.creamDim, 'center', true);
+  label(ctx, `BEST  ${Math.floor(run.best)}`, 640, 738, 16, HUES.gold, 'center', true);
   ctx.restore();
 }
 
 export function drawPause(ctx, run, clock, ui) {
-  const narrow = ui.w < 600;
   const cx = ui.w / 2;
+  const compact = ui.w < 600;
+  const width = compact ? Math.min(320, ui.w - 28) : 420;
+  const height = compact ? 220 : 236;
   ctx.save();
-  ctx.fillStyle = 'rgba(20,12,18,0.7)';
-  ctx.fillRect(0, 0, ui.w, 800);
-  const width = narrow ? ui.w - 40 : 460;
-  panel(ctx, cx - width / 2, 280, width, 236, 'rgba(30,18,26,0.94)', HUES.gold, 18);
-  glowLabel(ctx, 'PAUSED', cx, 342, narrow ? 42 : 56, HUES.goldLight, 'center', 20);
-  label(ctx, `SCORE ${Math.round(run.score)}`, cx, 410, narrow ? 15 : 19, HUES.cream, 'center', true);
-  const beat = 1 + Math.sin(clock * 4) * 0.03;
-  ctx.save();
-  ctx.translate(cx, 478);
-  ctx.scale(beat, beat);
-  panel(ctx, -140, -25, 280, 50, 'rgba(246,189,85,0.9)', '#7a4d25', 12);
-  label(ctx, 'P / ENTER  RESUME', 0, 0, narrow ? 12 : 16, HUES.ink, 'center', true);
-  ctx.restore();
-  label(ctx, 'R  restart   ·   M  sound', cx, 528, 14, HUES.creamDim, 'center');
+  ctx.fillStyle = 'rgba(18,11,18,.58)';
+  ctx.fillRect(0, 0, ui.w, ui.h);
+  panel(ctx, cx - width / 2, 280, width, height, 'rgba(25,15,23,.92)', HUES.gold, 20);
+  glowLabel(ctx, 'PAUSED', cx, 338, compact ? 34 : 42, HUES.goldLight, 'center', 16);
+  label(ctx, 'P or Esc to resume', cx, 392, compact ? 14 : 17, HUES.cream, 'center', true);
+  label(ctx, 'R to restart', cx, 426, compact ? 13 : 15, HUES.creamDim, 'center');
+  label(ctx, `Score ${Math.floor(run.score)} · ${Math.floor(run.distance)} m`, cx, 464, compact ? 12 : 14, HUES.gold, 'center', true);
   ctx.restore();
 }
 
 export function drawEnd(ctx, run, clock, ui) {
-  const narrow = ui.w < 600;
   const cx = ui.w / 2;
-  const escaped = run.result === 'escaped';
-  const accent = escaped ? HUES.goldLight : HUES.bad;
+  const compact = ui.w < 600;
+  const width = compact ? Math.min(354, ui.w - 22) : 620;
+  const height = compact ? 468 : 490;
   ctx.save();
-  ctx.fillStyle = 'rgba(20,12,18,0.76)';
-  ctx.fillRect(0, 0, ui.w, 800);
-  const width = narrow ? ui.w - 28 : 620;
-  const left = cx - width / 2;
-  panel(ctx, left, 176, width, narrow ? 464 : 452, 'rgba(28,17,25,0.94)', accent, 20);
-  glowLabel(ctx, escaped ? 'FREEDOM!' : 'CAUGHT!', cx, narrow ? 236 : 238, narrow ? 52 : 76, accent, 'center', 24);
-  label(ctx, escaped ? 'You escaped the Thanksgiving table' : 'The farmer carried you to the kitchen', cx, narrow ? 282 : 294, narrow ? 13 : 18, HUES.creamDim, 'center');
-  glowLabel(ctx, String(Math.round(run.score)).padStart(6, '0'), cx, narrow ? 346 : 368, narrow ? 42 : 60, HUES.goldLight, 'center', 18);
-  label(ctx, `BEST ${Math.round(run.best)}`, cx, narrow ? 382 : 412, narrow ? 13 : 16, HUES.creamDim, 'center', true);
-
-  const stats = [
-    `${SPECS.finish} m  ·  ${run.corns} corn  ·  ${run.dodges} close calls`,
-    `PEAK STREAK x${run.streak.peak}  ·  ${run.smashes} smashes`,
-    `FRENZY ${run.frenzy.uses}  SOAR ${run.soar.uses}  CACKLE ${run.cackle.uses}`,
-    `GLIDE ${run.glide ? run.glide.uses : 0}  FAN ${run.fan ? run.fan.uses : 0}  HUSK ${run.spin ? run.spin.uses : 0}`
+  ctx.fillStyle = 'rgba(18,11,18,.74)';
+  ctx.fillRect(0, 0, ui.w, ui.h);
+  if (compact) {
+    ctx.translate(cx - 640, 150);
+    ctx.scale(0.58, 0.58);
+  }
+  panel(ctx, 640 - width / 2, 166, width, height, 'rgba(25,15,23,.93)', run.result === 'escaped' ? HUES.goldLight : HUES.bad, 24);
+  const won = run.result === 'escaped';
+  glowLabel(ctx, won ? 'FREEDOM!' : 'CAUGHT!', 640, 222, won ? 58 : 52, won ? HUES.goldLight : HUES.bad, 'center', 24);
+  label(ctx, won ? 'You escaped the Thanksgiving table' : 'The farmer closed the gap', 640, 268, 16, HUES.creamDim, 'center');
+  glowLabel(ctx, String(Math.floor(run.score)), 640, 334, 48, HUES.cream, 'center', 16);
+  label(ctx, 'FINAL SCORE', 640, 372, 12, HUES.creamDim, 'center', true);
+  const rows = [
+    ['DISTANCE', `${Math.floor(run.distance)} m`],
+    ['FEATHERS LEFT', String(run.lives)],
+    ['PEAK STREAK', `x${run.streak.peak}`],
+    ['HIDDEN SCORE', String(run.sneaks * 340)],
+    ['SMASHES', String(run.smashes)],
+    ['BERRY BONUS', String(run.volley.bonus)],
+    ['FEAST BONUS', String(run.feast.bonus)]
   ];
-  stats.forEach((line, index) => {
-    label(ctx, line, cx, (narrow ? 418 : 462) + index * (narrow ? 25 : 28), narrow ? 11 : 14, HUES.cream, 'center', index === 3);
+  rows.forEach(([name, value], index) => {
+    const y = 408 + index * 30;
+    label(ctx, name, 448, y, 13, HUES.creamDim, 'left', true);
+    label(ctx, value, 832, y, 14, HUES.goldLight, 'right', true);
+    strokeLine(ctx, 448, y + 13, 832, y + 13, 'rgba(255,243,214,.08)', 1);
   });
-
-  const beat = 1 + Math.sin(clock * 4) * 0.035;
+  const pulse = 1 + Math.sin(clock * 3.4) * 0.03;
   ctx.save();
-  ctx.translate(cx, narrow ? 590 : 600);
-  ctx.scale(beat, beat);
-  panel(ctx, -148, -26, 296, 52, 'rgba(246,189,85,0.93)', '#7a4d25', 14);
-  label(ctx, 'R / TAP  RUN AGAIN', 0, 0, narrow ? 14 : 18, HUES.ink, 'center', true);
+  ctx.translate(640, 636);
+  ctx.scale(pulse, pulse);
+  panel(ctx, -136, -25, 272, 50, 'rgba(246,189,85,.2)', HUES.goldLight, 25);
+  label(ctx, 'TAP OR PRESS R TO RUN AGAIN', 0, 0, 14, HUES.cream, 'center', true);
   ctx.restore();
-  strokeLine(ctx, left + 40, narrow ? 626 : 636, left + width - 40, narrow ? 626 : 636, 'rgba(246,189,85,0.35)', 2);
+  star(ctx, 448, 180, 12, 5, HUES.gold, clock);
+  star(ctx, 832, 180, 12, 5, HUES.gold, -clock);
   ctx.restore();
 }

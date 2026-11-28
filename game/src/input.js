@@ -1,101 +1,133 @@
-const BINDINGS = [
-  ['ArrowLeft', 'left'], ['KeyA', 'left'],
-  ['ArrowRight', 'right'], ['KeyD', 'right'],
-  ['ArrowUp', 'up'], ['KeyW', 'up'],
-  ['ArrowDown', 'down'], ['KeyS', 'down'],
-  ['Space', 'veil'], ['KeyH', 'veil'],
-  ['ShiftLeft', 'burst'], ['ShiftRight', 'burst'],
-  ['KeyF', 'lure'], ['KeyE', 'lure'],
-  ['KeyG', 'frenzy'], ['KeyQ', 'frenzy'],
-  ['KeyX', 'soar'], ['KeyC', 'soar'],
-  ['KeyV', 'cackle'], ['KeyB', 'cackle'],
-  ['KeyT', 'husk'], ['KeyJ', 'husk'],
-  ['KeyN', 'glide'], ['KeyK', 'fan'], ['KeyL', 'fan'],
-  ['Enter', 'start'], ['NumpadEnter', 'start'],
-  ['Escape', 'pause'], ['KeyP', 'pause'],
-  ['KeyR', 'restart'], ['KeyM', 'mute']
-];
+const KEYS = {
+  ArrowLeft: 'left',
+  KeyA: 'left',
+  ArrowRight: 'right',
+  KeyD: 'right',
+  ArrowUp: 'up',
+  KeyW: 'up',
+  ArrowDown: 'down',
+  KeyS: 'down',
+  Space: 'veil',
+  KeyH: 'veil',
+  ShiftLeft: 'burst',
+  ShiftRight: 'burst',
+  KeyF: 'lure',
+  KeyE: 'lure',
+  KeyG: 'frenzy',
+  KeyQ: 'frenzy',
+  KeyX: 'soar',
+  KeyC: 'soar',
+  KeyV: 'cackle',
+  KeyB: 'cackle',
+  KeyT: 'husk',
+  KeyJ: 'husk',
+  KeyN: 'glide',
+  KeyK: 'fan',
+  KeyL: 'fan',
+  KeyZ: 'volley',
+  KeyY: 'feast',
+  KeyI: 'feast',
+  KeyU: 'rally',
+  KeyO: 'rally',
+  Enter: 'start',
+  NumpadEnter: 'start',
+  Escape: 'pause',
+  KeyP: 'pause',
+  KeyR: 'restart',
+  KeyM: 'mute'
+};
 
-const ACTION_BY_CODE = Object.fromEntries(BINDINGS);
-const HELD_ACTIONS = new Set(['left', 'right', 'up', 'down', 'veil']);
+const HOLDABLE = new Set(['left', 'right', 'up', 'down', 'veil']);
+const SWALLOW = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space']);
 
 export function createControls(surface, toScene) {
-  const pressed = new Set();
-  const taps = new Set();
   const pointer = { x: 0, y: 0, uiX: 0, uiY: 0, down: false, clicked: false, released: false };
+  const downKeys = new Set();
+  const taps = new Set();
 
-  function track(event) {
-    const spot = toScene(event);
-    pointer.x = spot.x;
-    pointer.y = spot.y;
-    pointer.uiX = spot.uiX;
-    pointer.uiY = spot.uiY;
-  }
+  const locate = (event) => {
+    const point = toScene(event);
+    pointer.x = point.x;
+    pointer.y = point.y;
+    pointer.uiX = point.uiX;
+    pointer.uiY = point.uiY;
+  };
 
-  function onKey(event, down) {
-    const action = ACTION_BY_CODE[event.code];
+  const keyDown = (event) => {
+    const action = KEYS[event.code];
     if (!action) return;
-    event.preventDefault();
-    if (down) {
-      if (!pressed.has(action) || !HELD_ACTIONS.has(action)) taps.add(action);
-      pressed.add(action);
-    } else {
-      pressed.delete(action);
-    }
-  }
+    if (SWALLOW.has(event.code)) event.preventDefault();
+    const repeated = downKeys.has(action);
+    downKeys.add(action);
+    if (!repeated || !HOLDABLE.has(action)) taps.add(action);
+  };
 
-  window.addEventListener('keydown', (event) => onKey(event, true));
-  window.addEventListener('keyup', (event) => onKey(event, false));
-  window.addEventListener('blur', () => {
-    pressed.clear();
-    pointer.down = false;
-  });
+  const keyUp = (event) => {
+    const action = KEYS[event.code];
+    if (action) downKeys.delete(action);
+  };
 
-  surface.addEventListener('pointerdown', (event) => {
-    event.preventDefault();
-    track(event);
+  const pointerDown = (event) => {
+    locate(event);
     pointer.down = true;
     pointer.clicked = true;
-  });
-  surface.addEventListener('pointermove', (event) => {
-    if (pointer.down) track(event);
-  });
-  surface.addEventListener('pointerup', (event) => {
-    track(event);
+    if (surface.setPointerCapture) surface.setPointerCapture(event.pointerId);
+    event.preventDefault();
+  };
+
+  const pointerMove = (event) => locate(event);
+
+  const pointerUp = (event) => {
+    locate(event);
     pointer.down = false;
     pointer.released = true;
-  });
-  surface.addEventListener('pointercancel', () => {
+  };
+
+  const loseFocus = () => {
+    downKeys.clear();
     pointer.down = false;
-    pointer.released = true;
-  });
-  surface.addEventListener('contextmenu', (event) => event.preventDefault());
+  };
+
+  window.addEventListener('keydown', keyDown);
+  window.addEventListener('keyup', keyUp);
+  window.addEventListener('blur', loseFocus);
+  surface.addEventListener('pointerdown', pointerDown);
+  surface.addEventListener('pointermove', pointerMove);
+  surface.addEventListener('pointerup', pointerUp);
+  surface.addEventListener('pointercancel', pointerUp);
 
   return {
     pointer,
-    holdable: HELD_ACTIONS,
+    holdable: HOLDABLE,
     hold(action, on) {
-      if (on) pressed.add(action);
-      else pressed.delete(action);
+      if (on) {
+        if (!downKeys.has(action)) taps.add(action);
+        downKeys.add(action);
+      } else {
+        downKeys.delete(action);
+      }
     },
     press(action) {
       taps.add(action);
     },
     isDown(action) {
-      return pressed.has(action);
+      return downKeys.has(action);
     },
     take(action) {
-      const fired = taps.has(action);
-      taps.delete(action);
-      return fired;
+      const found = taps.has(action);
+      if (found) taps.delete(action);
+      return found;
+    },
+    pending() {
+      return [...taps];
     },
     takeClick() {
-      const fired = pointer.clicked;
-      pointer.clicked = false;
-      return fired;
+      const found = pointer.clicked;
+      if (found) pointer.clicked = false;
+      return found;
     },
     clearHold() {
-      pressed.clear();
+      downKeys.clear();
     },
     finish() {
       taps.clear();

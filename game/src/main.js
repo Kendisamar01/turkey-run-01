@@ -12,13 +12,29 @@ import {
   fillHuskSpin, huskHitBox
 } from './husk-spin.js';
 import {
-  createGravyGlide, resetGravyGlide, stageGravyGlide, advanceGravyGlide,
-  countGravyCombo, settleGravyGlide, gravySnapshot, drawGravyWorld, fillGravyGlide
+  createGravyGlide, resetGravyGlide, advanceGravyGlide,
+  settleGravyGlide, gravySnapshot, drawGravyWorld, fillGravyGlide
 } from './gravy-glide.js';
 import {
-  createFeatherFan, resetFeatherFan, stageFeatherFan, advanceFeatherFan,
-  countFanSmash, settleFeatherFan, featherSnapshot, drawFeatherWorld, fillFeatherFan
+  createFeatherFan, resetFeatherFan, advanceFeatherFan,
+  settleFeatherFan, featherSnapshot, drawFeatherWorld, fillFeatherFan
 } from './feather-fan.js';
+import {
+  createVolley, resetVolley, drawVolleyWorld,
+  volleySnapshot, fillVolley
+} from './cranberry-volley.js';
+import {
+  createHarvestFeast, resetHarvestFeast, fillHarvestFeast,
+  harvestSnapshot, drawHarvestWorld
+} from './harvest-feast.js';
+import {
+  createRally, resetRally, stageRally, advanceRally, settleRally,
+  rallySnapshot, drawRallyWorld, drawRallyHud, fillRally
+} from './gobble-rally.js';
+import { drawFrenzyWorld } from './frenzy.js';
+import { drawSoarWorld } from './soar.js';
+import { drawRushWorld } from './rush.js';
+import { drawCackleWorld } from './cackle.js';
 import {
   createAutumnFlair, advanceAutumnFlair, drawAutumnWorld,
   drawTitleFlair, drawEndFlair
@@ -30,21 +46,27 @@ const query = new URLSearchParams(window.location.search);
 const openingSeed = Number(query.get('seed')) || 7;
 const run = makeRun(openingSeed);
 const shotName = stageShot(run) ? query.get('shot') : null;
-const glide = createGravyGlide();
-const fan = createFeatherFan();
+const glide = run.glide;
+const fan = run.fan;
+const spin = run.spin;
+const volley = run.volley;
+const feast = run.feast;
+const rally = run.rally;
 const flair = createAutumnFlair();
 const view = createView(surface);
 const controls = createControls(surface, view.toScene);
 const sound = createSoundscape();
-const spin = createHuskSpin();
 
-run.glide = glide;
-run.fan = fan;
-run.spin = spin;
-stageGravyGlide(glide, run, shotName);
-stageFeatherFan(fan, run, shotName);
-if (shotName) stageHuskSpin(spin, run);
-else resetHuskSpin(spin, run);
+if (!shotName) {
+  resetGravyGlide(glide, run);
+  resetFeatherFan(fan, run);
+  resetHuskSpin(spin);
+  resetVolley(volley);
+  resetHarvestFeast(feast);
+  resetRally(rally, run);
+} else {
+  stageHuskSpin(spin, run);
+}
 
 const brush = surface.getContext('2d', { alpha: false });
 let restarts = 0;
@@ -61,10 +83,14 @@ function announce(text) {
 function launchRun() {
   restarts += 1;
   restartRun(run, openingSeed + restarts * 7919);
-  resetHuskSpin(spin, run);
+  resetHuskSpin(spin);
   resetGravyGlide(glide, run);
   resetFeatherFan(fan, run);
+  resetVolley(volley);
+  resetHarvestFeast(feast);
+  resetRally(rally, run);
   sound.wake();
+  sound.cue('start');
   lastScreen = 'play';
   announce('Running: farmyard to kitchen');
 }
@@ -80,8 +106,8 @@ function syncPads() {
     return;
   }
   const huskZone = huskHitBox(view.ui);
-  if (huskZone && finger.clicked && finger.uiX >= huskZone.x && finger.uiX <= huskZone.x + huskZone.w
-    && finger.uiY >= huskZone.y && finger.uiY <= huskZone.y + huskZone.h) {
+  if (huskZone && finger.clicked && finger.uiX >= huskZone.x && finger.uiX <= huskZone.x + huskZone.w &&
+    finger.uiY >= huskZone.y && finger.uiY <= huskZone.y + huskZone.h) {
     queueHuskTap(spin);
   }
   const action = touchAt(finger.uiX, finger.uiY, view.ui);
@@ -137,22 +163,16 @@ function simulate() {
     controls.finish();
     return;
   }
-  const before = { corn: run.corns, dodge: run.dodges, smash: run.smashes };
   updateWorld(run, controls, SPECS.step, sound);
   if (run.screen === 'play') {
     advanceGravyGlide(run, glide, controls, SPECS.step, sound);
     advanceFeatherFan(fan, run, controls, SPECS.step, sound);
-    const harvest = {
-      corn: run.corns - before.corn,
-      dodge: run.dodges - before.dodge,
-      smash: run.smashes - before.smash
-    };
-    if (harvest.corn > 0 || harvest.dodge > 0 || harvest.smash > 0) countGravyCombo(glide, run);
-    for (let i = 0; i < harvest.smash; i += 1) countFanSmash(fan, run, sound);
+    advanceRally(rally, run, controls, SPECS.step, sound);
   }
   if (lastScreen === 'play' && run.screen === 'end') {
     settleFeatherFan(fan, run);
     settleGravyGlide(glide, run);
+    settleRally(rally, run);
   }
   lastScreen = run.screen;
   advanceHuskSpin(run, spin, controls, SPECS.step, sound);
@@ -168,9 +188,18 @@ function paintOverlay(clock) {
   brush.scale(ui.scale, ui.scale);
   brush.translate(-focusX, 0);
   drawAutumnWorld(brush, run, flair, clock);
-  drawGravyWorld(brush, run, glide, clock);
-  drawFeatherWorld(brush, run, fan, clock);
-  drawHuskWorld(brush, run, spin, clock);
+  if (run.screen === 'play' || run.screen === 'paused') {
+    drawFrenzyWorld(brush, run);
+    drawSoarWorld(brush, run);
+    drawRushWorld(brush, run);
+    drawCackleWorld(brush, run);
+    drawVolleyWorld(brush, run, volley, clock);
+    drawHarvestWorld(brush, run, feast, clock);
+    drawGravyWorld(brush, run, glide, clock);
+    drawFeatherWorld(brush, run, fan, clock);
+    drawRallyWorld(brush, run, rally, clock);
+    drawHuskWorld(brush, run, spin, clock);
+  }
   brush.restore();
 
   brush.save();
@@ -178,6 +207,7 @@ function paintOverlay(clock) {
   brush.scale(ui.scale, ui.scale);
   if (run.screen === 'title') drawTitleFlair(brush, flair, clock, ui);
   if (run.screen === 'end') drawEndFlair(brush, run, flair, clock, ui);
+  if (!ui.compact && (run.screen === 'play' || run.screen === 'paused')) drawRallyHud(brush, rally, 364, 724, 320);
   drawHuskHud(brush, run, spin, clock, ui);
   brush.restore();
 }
@@ -197,7 +227,7 @@ function birdReport() {
     y: Math.round(run.bird.y),
     groundY: Math.round(run.bird.groundY),
     hidden: run.bird.veiled,
-    dash: Number(run.bird.burstLeft.toFixed(2)),
+    dash: Number(run.bird.burst.toFixed(2)),
     invulnerable: Number(run.bird.grace.toFixed(2))
   };
 }
@@ -216,7 +246,10 @@ function cooldownReport() {
     hide: Number(run.bird.veilCooldown.toFixed(2)),
     dash: Number(run.bird.burstCooldown.toFixed(2)),
     decoy: Number(run.power.lureCooldown.toFixed(2)),
-    fan: Number(fan.cooldown.toFixed(2))
+    fan: Number(fan.cooldown.toFixed(2)),
+    volley: Number(volley.cooldown.toFixed(2)),
+    feast: Number(feast.cooldown.toFixed(2)),
+    rally: Number(rally.cooldown.toFixed(2))
   };
 }
 
@@ -228,6 +261,7 @@ function inputReport() {
     clicked: controls.pointer.clicked,
     compact: view.ui.compact,
     uiW: Math.round(view.ui.w),
+    taps: controls.pending(),
     touchAction: touchAt(controls.pointer.uiX, controls.pointer.uiY, view.ui)
   };
 }
@@ -253,6 +287,15 @@ window.__gameTest = {
   },
   chargeFan() {
     fillFeatherFan(fan);
+  },
+  chargeVolley() {
+    fillVolley(volley);
+  },
+  chargeFeast() {
+    fillHarvestFeast(feast);
+  },
+  chargeRally() {
+    fillRally(rally);
   }
 };
 
@@ -263,12 +306,14 @@ window.__gameDebug = () => ({
   lives: run.lives,
   stage: run.scene.id,
   spotted: Number(run.spotted.toFixed(2)),
+  nearCover: Boolean(run.nearCover),
   farmer: farmerReport(),
   turkey: birdReport(),
   chain: streakReport(),
   decoys: run.decoys.length,
   shield: run.bird.guard,
   golden: Number(run.power.golden.toFixed(2)),
+  sneaks: run.sneaks,
   frenzy: {
     charge: Math.floor(run.frenzy.charge),
     active: Number(run.frenzy.active.toFixed(2)),
@@ -291,9 +336,20 @@ window.__gameDebug = () => ({
   glide: gravySnapshot(glide),
   fan: featherSnapshot(fan),
   spin: huskSnapshot(spin, run),
+  volley: volleySnapshot(volley),
+  feast: harvestSnapshot(feast),
+  rally: rallySnapshot(rally),
   smashes: run.smashes,
-  particles: run.particles.items.length,
+  particles: run.particles.particles.length,
   hazards: propSnapshot(run.props),
+  hazardProps: run.props.map((item) => ({
+    x: Math.round(item.x),
+    y: Math.round(item.y),
+    kind: item.kind,
+    lit: Boolean(item.lit),
+    smashed: Boolean(item.smashed),
+    used: Boolean(item.used)
+  })),
   cooldowns: cooldownReport(),
   tutorial: { ...run.tutorial.used },
   input: inputReport()

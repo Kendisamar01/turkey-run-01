@@ -1,108 +1,108 @@
-import { clamp, HUES, SPECS } from './config.js';
-import { commitRecord, setBanner } from './world.js';
+import { HUES, SPECS } from './config.js';
+import { label, meterBar, panel } from './render/draw-utils.js';
 
 const FULL = 100;
-const FAN_TINT = '#e89b62';
-const GLOW_TINT = '#ffe09a';
+const TINT = '#e89b62';
+const GLOW = '#ffe09a';
 
-function freshSeen(run) {
-  return { corn: run.corns, dodge: run.dodges, smash: run.smashes };
-}
+const blank = () => ({
+  charge: 0,
+  active: 0,
+  cooldown: 0,
+  uses: 0,
+  volley: 0,
+  peak: 0,
+  bonus: 0,
+  settled: false,
+  pulse: 0,
+  wings: [],
+  seen: { corn: 0, dodge: 0, smash: 0 }
+});
 
 export function createFeatherFan() {
-  return {
-    charge: 0,
-    active: 0,
-    cooldown: 0,
-    uses: 0,
-    volley: 0,
-    peak: 0,
-    bonus: 0,
-    settled: false,
-    seen: freshSeen({ corns: 0, dodges: 0, smashes: 0 }),
-    wings: []
-  };
+  return blank();
 }
 
 export function resetFeatherFan(fan, run) {
-  fan.charge = 0;
-  fan.active = 0;
-  fan.cooldown = 0;
-  fan.uses = 0;
-  fan.volley = 0;
-  fan.peak = 0;
-  fan.bonus = 0;
-  fan.settled = false;
-  fan.seen = freshSeen(run);
-  fan.wings.length = 0;
+  Object.assign(fan, blank());
+  fan.seen = { corn: run.corns, dodge: run.dodges, smash: run.smashes };
 }
 
 export function fillFeatherFan(fan) {
   fan.charge = FULL;
   fan.cooldown = 0;
+  fan.pulse = 1;
 }
 
-function feed(fan, amount, sound) {
-  if (fan.active > 0) return;
+export function feedFeatherFan(fan, amount, sound) {
+  if (amount <= 0 || fan.active > 0) return;
   const before = fan.charge;
-  fan.charge = clamp(fan.charge + amount, 0, FULL);
-  if (before < FULL && fan.charge >= FULL && sound) sound.cue('meter');
-}
-
-function observeHarvest(fan, run, sound) {
-  const seen = fan.seen;
-  const corn = Math.max(0, run.corns - seen.corn);
-  const dodge = Math.max(0, run.dodges - seen.dodge);
-  const smash = Math.max(0, run.smashes - seen.smash);
-  if (corn + dodge + smash > 0) {
-    feed(fan, corn * 15 + dodge * 17 + smash * 18, sound);
-    seen.corn = run.corns;
-    seen.dodge = run.dodges;
-    seen.smash = run.smashes;
+  fan.charge = Math.min(FULL, fan.charge + amount);
+  if (before < FULL && fan.charge >= FULL) {
+    fan.pulse = 1;
+    sound?.cue('meter');
   }
 }
 
+function observe(fan, run, sound) {
+  const corn = Math.max(0, run.corns - fan.seen.corn) * 15;
+  const dodge = Math.max(0, run.dodges - fan.seen.dodge) * 17;
+  const smash = Math.max(0, run.smashes - fan.seen.smash) * 18;
+  fan.seen.corn = run.corns;
+  fan.seen.dodge = run.dodges;
+  fan.seen.smash = run.smashes;
+  feedFeatherFan(fan, corn + dodge + smash, sound);
+}
+
 function ignite(fan, run, sound) {
+  if (fan.charge < FULL || fan.active > 0 || fan.cooldown > 0) return false;
   fan.charge = 0;
   fan.active = SPECS.fanTime;
   fan.cooldown = SPECS.fanCooldown;
   fan.uses += 1;
   fan.volley = 0;
+  fan.pulse = 1;
   run.bird.grace = Math.max(run.bird.grace, 0.82);
-  run.farmer.confuse = Math.max(run.farmer.confuse, 2.35);
+  run.farmer.confused = Math.max(run.farmer.confused, 2.35);
   run.spotted = Math.max(0, run.spotted - 0.6);
   run.score += 900 + run.streak.count * 85;
-  run.particles.featherBurst(run.bird.x, run.bird.y, 30);
-  run.particles.halo(run.bird.x, run.bird.y, FAN_TINT, 52);
-  run.particles.streakCloud(run.bird.x - 28, run.bird.y, 14);
+  run.particles.burst(30, run.bird.x, run.bird.y, 'leaf', ['#fff0cd', '#e89b62', '#f6bd55']);
+  run.particles.ring(run.bird.x, run.bird.y, GLOW, 18);
   run.shake = Math.max(run.shake, 1.08);
   run.flash = Math.max(run.flash, 0.3);
   run.tutorial.used.fan = true;
-  setBanner(run, 'FEATHER FAN!', 'Close calls strike back · 2.2x score', FAN_TINT, 2.1);
-  if (sound) sound.cue('fan');
+  run.banner = { title: 'FEATHER FAN!', note: 'Double score · extended smash reach', tint: TINT, left: 1.7, span: 1.7, age: 0 };
+  sound?.cue('fan');
+  return true;
 }
 
 export function advanceFeatherFan(fan, run, controls, dt, sound) {
   if (run.screen !== 'play') return;
+  observe(fan, run, sound);
   fan.cooldown = Math.max(0, fan.cooldown - dt);
-  observeHarvest(fan, run, sound);
-  if (controls.take('fan') && fan.charge >= FULL && fan.active <= 0 && fan.cooldown <= 0) ignite(fan, run, sound);
+  fan.pulse = Math.max(0, fan.pulse - dt * 1.6);
+  if (controls.take('fan')) ignite(fan, run, sound);
 
-  if (fan.active > 0) {
-    run.score += Math.round((740 + fan.volley * 115) * dt);
-    run.bird.grace = Math.max(run.bird.grace, 0.42);
-    run.spotted = Math.max(0, run.spotted - dt * 0.5);
-    fan.wings.push({ age: 0, phase: run.clock + fan.uses });
-    if (fan.wings.length > 6) fan.wings.shift();
-    fan.active = Math.max(0, fan.active - dt);
-    if (fan.active === 0) {
-      setBanner(run, 'FAN FOLDED', `${fan.volley} feathers turned aside`, FAN_TINT, 1.35);
-      if (sound) sound.cue('fanEnd');
-    }
+  if (fan.active <= 0) {
+    fan.wings = fan.wings.filter((wing) => {
+      wing.life -= dt;
+      return wing.life > 0;
+    });
+    return;
   }
-  for (let i = fan.wings.length - 1; i >= 0; i -= 1) {
-    fan.wings[i].age += dt;
-    if (fan.wings[i].age > 0.68) fan.wings.splice(i, 1);
+
+  const wasActive = fan.active;
+  fan.active = Math.max(0, fan.active - dt);
+  run.score += Math.round((740 + fan.volley * 115) * dt);
+  run.bird.grace = Math.max(run.bird.grace, 0.42);
+  run.spotted = Math.max(0, run.spotted - dt * 0.5);
+  fan.wings.push({ x: run.bird.x, y: run.bird.y, life: 0.68, span: 0.68, phase: fan.volley * 0.82 });
+  if (fan.wings.length > 6) fan.wings.splice(0, fan.wings.length - 6);
+  for (const wing of fan.wings) wing.life -= dt;
+  fan.wings = fan.wings.filter((wing) => wing.life > 0);
+  if (wasActive > 0 && fan.active <= 0) {
+    run.banner = { title: 'FAN FOLDED', note: `${fan.volley} feathers launched`, tint: TINT, left: 1.1, span: 1.1, age: 0 };
+    sound?.cue('fanEnd');
   }
 }
 
@@ -112,61 +112,50 @@ export function countFanSmash(fan, run, sound) {
   fan.peak = Math.max(fan.peak, fan.volley);
   const reward = 360 + fan.volley * 95;
   run.score += reward;
-  run.popups.push({
-    text: `FAN ${fan.volley} +${reward}`,
-    tint: GLOW_TINT,
-    x: run.bird.x + 46,
-    y: run.bird.y - 44,
-    life: 0.85,
-    span: 0.85
-  });
-  run.particles.smashBurst(run.bird.x + 80, run.bird.y, 12);
+  run.popups.push({ text: `FAN ${fan.volley} +${reward}`, tint: GLOW, x: run.bird.x, y: run.bird.y - 46, life: 0.8, span: 0.8 });
+  run.particles.burst(12, run.bird.x + 40, run.bird.y, 'leaf', [GLOW, TINT]);
   run.shake = Math.max(run.shake, 0.45);
-  if (sound) sound.cue('fanHit');
+  sound?.cue('fanHit');
 }
 
 export function settleFeatherFan(fan, run) {
-  if (fan.settled || run.screen !== 'end') return;
+  if (fan.settled) return 0;
   fan.settled = true;
   fan.bonus = fan.uses * 1150 + fan.peak * 190;
-  if (fan.bonus <= 0) return;
   run.score += fan.bonus;
-  run.popups.push({
-    text: `FAN BONUS +${fan.bonus}`,
-    tint: FAN_TINT,
-    x: 640,
-    y: 372,
-    life: 1.5,
-    span: 1.5
-  });
-  commitRecord(run);
+  run.popups.push({ text: `FAN BONUS +${fan.bonus}`, tint: GLOW, x: 640, y: 372, life: 1.4, span: 1.4 });
+  return fan.bonus;
 }
 
 export function stageFeatherFan(fan, run, shot) {
-  resetFeatherFan(fan, run);
-  if (!shot) return;
-  if (shot === 'kitchen') {
+  Object.assign(fan, blank());
+  if (shot === 'title') {
+    fan.charge = FULL;
+    return;
+  }
+  if (run.screen === 'end') {
+    fan.uses = 2;
+    fan.peak = 6;
+    fan.bonus = 3440;
+    fan.settled = true;
+    return;
+  }
+  if (run.scene.id === 'kitchen') {
     fan.charge = 42;
     fan.active = 2.2;
     fan.cooldown = 1.4;
     fan.uses = 2;
     fan.volley = 4;
     fan.peak = 7;
+    for (let index = 0; index < 5; index += 1) {
+      fan.wings.push({ x: run.bird.x - index * 34, y: run.bird.y - 10, life: 0.68, span: 0.68, phase: index * 0.7 });
+    }
     run.tutorial.used.fan = true;
-    for (let i = 0; i < 5; i += 1) fan.wings.push({ age: i * 0.12, phase: i * 0.7 });
-  } else if (shot === 'farmyard' || shot === 'cover') {
-    fan.charge = FULL;
-    fan.uses = 1;
-    fan.peak = 3;
-    run.tutorial.used.fan = true;
-  } else if (shot === 'end' || shot === 'escaped' || shot === 'caught') {
-    fan.uses = 2;
-    fan.peak = 6;
-    fan.bonus = 3440;
-    fan.settled = true;
-  } else if (shot === 'title') {
-    fan.charge = FULL;
+    return;
   }
+  fan.charge = FULL;
+  fan.uses = 1;
+  fan.volley = 3;
 }
 
 export function featherSnapshot(fan) {
@@ -183,57 +172,36 @@ export function featherSnapshot(fan) {
 }
 
 export function drawFeatherWorld(ctx, run, fan, clock) {
-  if (run.screen === 'title') return;
-  const bird = run.bird;
-
+  if (fan.active <= 0 && fan.wings.length === 0 && fan.charge < FULL) return;
+  ctx.save();
+  ctx.globalCompositeOperation = 'screen';
   for (const wing of fan.wings) {
-    const progress = wing.age / 0.68;
-    const spread = 28 + progress * 86;
+    const age = 1 - Math.max(0, wing.life / wing.span);
     ctx.save();
-    ctx.globalAlpha = Math.max(0, 0.52 * (1 - progress));
-    ctx.strokeStyle = FAN_TINT;
-    ctx.lineWidth = 4 - progress * 2;
-    for (let side = -1; side <= 1; side += 2) {
+    ctx.translate(wing.x, wing.y + Math.sin(clock * 9 + wing.phase) * 6);
+    ctx.rotate(wing.phase + age * 1.3);
+    ctx.globalAlpha = Math.max(0, 1 - age) * 0.5;
+    ctx.fillStyle = GLOW;
+    for (let index = 0; index < 3; index += 1) {
       ctx.beginPath();
-      ctx.ellipse(bird.x + 14, bird.y + 4, spread, spread * 0.42, side * (0.24 + Math.sin(wing.phase + clock * 5) * 0.08), 0, Math.PI * 2);
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
-
-  if (fan.active > 0) {
-    const beat = Math.sin(clock * 11) * 0.1;
-    ctx.save();
-    ctx.translate(bird.x + 10, bird.y + 4);
-    ctx.scale(1 + beat, 1 + beat);
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 58, 24, -0.12, 0, Math.PI * 2);
-    ctx.strokeStyle = 'rgba(232,155,98,0.78)';
-    ctx.lineWidth = 3;
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 42, 17, 0.12, 0, Math.PI * 2);
-    ctx.strokeStyle = 'rgba(255,224,154,0.46)';
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    ctx.restore();
-    for (let i = 0; i < 7; i += 1) {
-      const angle = clock * 4.3 + (i * Math.PI * 2) / 7;
-      const px = bird.x + 10 + Math.cos(angle) * 62;
-      const py = bird.y + 4 + Math.sin(angle) * 27;
-      ctx.beginPath();
-      ctx.ellipse(px, py, 6, 3, angle, 0, Math.PI * 2);
-      ctx.fillStyle = i % 2 ? FAN_TINT : HUES.goldLight;
+      ctx.ellipse(-22 - index * 20, Math.sin(index + wing.phase) * 12, 28, 8, -0.4, 0, Math.PI * 2);
       ctx.fill();
     }
-  } else if (fan.charge >= FULL && fan.cooldown <= 0 && run.screen === 'play') {
-    ctx.save();
-    ctx.setLineDash([5, 6]);
-    ctx.strokeStyle = 'rgba(232,155,98,0.56)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.ellipse(bird.x + 10, bird.y + 8, 40 + Math.sin(clock * 6) * 4, 16, 0, 0, Math.PI * 2);
-    ctx.stroke();
     ctx.restore();
   }
+  if (fan.active > 0) {
+    ctx.globalAlpha = 0.28 + Math.sin(clock * 10) * 0.08;
+    ctx.strokeStyle = GLOW;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(run.bird.x, run.bird.y, 70 + Math.sin(clock * 7) * 6, -2.6, 0.6);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+export function drawFeatherHud(ctx, fan, x, y, w) {
+  panel(ctx, x, y, w, 52, 'rgba(26,16,24,.78)', fan.charge >= FULL ? TINT : 'rgba(232,155,98,.24)', 11);
+  label(ctx, 'FEATHER FAN · K', x + 12, y + 19, 12, HUES.cream, 'left', true);
+  meterBar(ctx, x + 12, y + 29, w - 24, 9, fan.charge / FULL, TINT, 'rgba(255,255,255,.1)');
 }

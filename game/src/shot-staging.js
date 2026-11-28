@@ -1,20 +1,38 @@
-import { SCENES, SPECS } from './config.js';
+import { HUES, SCENES, SPECS } from './config.js';
 import { stagedProps } from './staged-props.js';
 import { setBanner } from './world.js';
+import { stageGravyGlide } from './gravy-glide.js';
+import { stageFeatherFan } from './feather-fan.js';
+import { stageVolley } from './cranberry-volley.js';
+import { stageHarvestFeast } from './harvest-feast.js';
+import { stageHuskSpin } from './husk-spin.js';
+import { stageRally } from './gobble-rally.js';
 
 function clearStage(run) {
   run.staged = true;
   run.intro = 0;
   run.tutorial.gone = true;
   run.tutorial.time = 99;
+  run.tutorial.used.volley = true;
   run.popups.length = 0;
   run.banner = null;
   run.freeze = 0;
   run.flash = 0;
   run.shake = 0;
+  run.hitFlash = 0;
+  run.result = '';
+  run.lives = 4;
   run.kitchenWarned = false;
-  run.props.items.length = 0;
-  run.particles.items.length = 0;
+  run.props.length = 0;
+  run.particles.particles.length = 0;
+  run.particles.trails.length = 0;
+  run.power.golden = 0;
+  run.power.lureCooldown = 0;
+  run.decoys.length = 0;
+  run.rush.flash = 0;
+  run.effects.burst = 0;
+  run.effects.ring = 0;
+  run.effects.wash = 0;
 }
 
 function setProgress(run, metres, sceneIndex) {
@@ -28,63 +46,61 @@ function setProgress(run, metres, sceneIndex) {
   run.kitchenWarned = run.distance >= SPECS.kitchenWarn;
 }
 
-function poseBird(run, spec) {
-  Object.assign(run.bird, spec);
-}
-
-function poseFarmer(run, spec) {
-  Object.assign(run.farmer, spec);
-}
-
-function poseStreak(run, spec) {
-  Object.assign(run.streak, spec);
+function stagePowers(run, shot) {
+  stageGravyGlide(run.glide, run, shot);
+  stageFeatherFan(run.fan, run, shot);
+  stageVolley(run.volley, run, shot);
+  stageHarvestFeast(run.feast, run, shot);
+  stageHuskSpin(run.spin, run);
+  stageRally(run.rally, run, shot);
 }
 
 function farmyardShot(run) {
   clearStage(run);
   run.screen = 'play';
   setProgress(run, 182, 0);
-  run.score = 6840;
+  run.score = 7260;
   run.best = 42880;
   run.corns = 7;
   run.dodges = 3;
   run.spotted = 0.68;
-  poseBird(run, {
-    x: 416, y: 470, groundY: 566, vx: 90, vy: 0,
-    wing: 1.7, stride: 2.1, bob: 1.4, scorePop: 0.7
+  Object.assign(run.bird, {
+    x: 416, y: 470, groundY: 470, speedX: 90, speedY: 0,
+    wing: 1.7, bob: 1.4, lean: 0.24, squash: 0.96
   });
   run.soar.active = 1.9;
   run.soar.uses = 1;
   run.soar.lift = 96;
   run.power.golden = 4.8;
   run.scorePop = 0.7;
-  poseStreak(run, { count: 7, peak: 7, left: 3.4, mult: 1.8, pulse: 0.7, note: 'CIDER STREAK' });
-  poseFarmer(run, { x: 168, y: 552, state: 'chase', alert: 0.8, sight: 0.9, stride: 3.2, net: 0.2 });
-  run.decoys.push({ x: 544, y: 560, life: 2.1, phase: 1.3 });
-  run.props.items = stagedProps([
-    ['cover', 566, 650],
+  Object.assign(run.streak, { count: 7, peak: 7, left: 3.4, mult: 1.8, pulse: 0.7, note: 'CIDER STREAK' });
+  Object.assign(run.farmer, { x: 168, y: 552, state: 'chase', spotted: true, pressure: 0.8, lean: 0.5, net: 0.2 });
+  run.decoys.push({ x: 544, y: 560, life: 2.1, born: 0, sway: 1.3, used: false });
+  run.props = stagedProps([
+    ['hay', 566, 590],
     ['corn', 742, 450],
     ['flask', 822, 470],
     ['pepper', 876, 560],
-    ['goldencorn', 934, 520],
-    ['rake', 946, 650],
+    ['golden', 934, 520],
+    ['knife', 946, 650],
     ['shield', 1064, 520],
     ['corn', 1164, 550],
-    ['cover', 1320, 650]
+    ['barrel', 1320, 590]
   ]);
-  run.particles.grainBurst(934, 520, 16);
-  run.particles.streakCloud(392, 514, 10);
-  run.particles.ciderBubbles(416, 480, 12);
-  run.particles.pepperBlast(876, 560, 11);
-  run.particles.dustCloud(416, 596, 10);
-  setBanner(run, 'CIDER SOAR!', 'Above the rake · bonus points', '#ef8f9e', 99);
+  run.particles.burst(16, 934, 520, 'spark', [HUES.goldLight, HUES.gold]);
+  run.particles.wash(392, 514, HUES.creamDim, 10);
+  run.particles.wash(416, 480, HUES.rose, 12);
+  run.particles.ring(520, 470, HUES.berry, 10);
+  run.particles.wash(416, 596, HUES.wheat, 10);
+  stagePowers(run, 'farmyard');
+  setBanner(run, 'CIDER SOAR!', 'Above the knives · bonus points', HUES.rose, 99);
 }
 
 function kitchenShot(run) {
   clearStage(run);
   run.screen = 'play';
   setProgress(run, 756, 2);
-  run.score = 21840;
+  run.score = 24840;
   run.best = 42880;
   run.corns = 10;
   run.dodges = 5;
@@ -92,10 +108,10 @@ function kitchenShot(run) {
   run.spotted = 1;
   run.power.golden = 3.6;
   run.power.lureCooldown = 2.4;
-  poseBird(run, {
-    x: 432, y: 502, groundY: 592, vx: 140, vy: 0,
-    guard: 1, guardFlash: 0.5, burstLeft: 0.2, dodge: 0.3,
-    wing: 2.4, stride: 3.4, bob: 2.1
+  Object.assign(run.bird, {
+    x: 432, y: 502, groundY: 502, speedX: 140, speedY: 0,
+    guard: 1, guardFlash: 0.5, burst: 0.2, dodge: 0.3,
+    wing: 2.4, bob: 2.1, lean: 0.35, squash: 0.98
   });
   run.frenzy.active = 2.9;
   run.frenzy.uses = 1;
@@ -107,29 +123,32 @@ function kitchenShot(run) {
   run.rush.flash = 0.4;
   run.cackle.active = 1.5;
   run.cackle.uses = 1;
-  poseStreak(run, { count: 10, peak: 12, left: 4.1, mult: 2.2, pulse: 0.8, note: 'FAN VOLLEY' });
-  poseFarmer(run, { x: 212, y: 548, state: 'chase', alert: 1, sight: 1, net: 0.5, lunge: 0.5, stride: 4.1 });
-  run.props.items = stagedProps([
-    ['cover', 592, 650],
-    ['knife', 706, 390, { rot: 1.1 }],
+  Object.assign(run.streak, { count: 10, peak: 12, left: 4.1, mult: 2.2, pulse: 0.8, note: 'GOBBLE RALLY' });
+  Object.assign(run.farmer, { x: 212, y: 548, state: 'chase', spotted: true, pressure: 1, net: 0.5, lunge: 0.5, lean: 0.7 });
+  run.props = stagedProps([
+    ['hay', 592, 610],
+    ['knife', 706, 390, { cycle: 1.1 }],
     ['pepper', 752, 520],
     ['flask', 790, 470],
-    ['oven', 836, 590],
-    ['pan', 908, 500, { rot: -0.24 }],
-    ['steam', 1014, 660, { cycle: 1.04, live: true, warning: false }],
-    ['pie', 1094, 650],
-    ['roller', 1184, 650, { rot: 0.2 }],
-    ['knife', 1234, 470, { rot: 0.2 }],
+    ['oven', 836, 590, { cycle: 1.04 }],
+    ['pan', 908, 500, { cycle: 1.8 }],
+    ['steam', 1014, 660, { cycle: 1.04, phase: 0.8 }],
+    ['barrel', 1094, 610],
+    ['roller', 1184, 650, { vx: -60 }],
+    ['knife', 1234, 470],
     ['shield', 1284, 540],
     ['oven', 1364, 650]
   ]);
-  run.particles.dustCloud(1014, 480, 16);
-  run.particles.streakCloud(408, 546, 10);
-  run.particles.ciderBubbles(432, 512, 12);
-  run.particles.grainBurst(432, 570, 14);
-  run.particles.pepperBlast(496, 590, 12);
-  run.particles.cackleBurst(432, 520, 14);
-  setBanner(run, 'FEATHER FAN!', '2.2x volley · smash incoming knives', '#e89b62', 99);
+  run.particles.wash(1014, 480, HUES.steam, 16);
+  run.particles.wash(408, 546, HUES.creamDim, 10);
+  run.particles.wash(432, 512, HUES.rose, 12);
+  run.particles.burst(14, 432, 570, 'spark', [HUES.goldLight, HUES.gold]);
+  run.particles.burst(12, 496, 590, 'spark', [HUES.pepper, HUES.gold]);
+  run.particles.wash(432, 520, HUES.cream, 14);
+  run.particles.burst(16, 620, 470, 'spark', [HUES.berryLight, HUES.berry]);
+  run.particles.burst(12, 372, 446, 'spark', [HUES.rallyLight, HUES.rally]);
+  stagePowers(run, 'kitchen');
+  setBanner(run, 'GOBBLE RALLY!', '2.8x points · convoy clears the kitchen', HUES.rallyLight, 99);
 }
 
 function endShot(run, survived) {
@@ -137,27 +156,30 @@ function endShot(run, survived) {
   run.screen = 'end';
   run.result = survived ? 'escaped' : 'caught';
   setProgress(run, survived ? SPECS.finish : 742, survived ? 2 : 1);
-  run.score = survived ? 64280 : 21840;
-  run.best = 64280;
+  run.score = survived ? 68280 : 24840;
+  run.best = 68280;
   run.corns = 14;
   run.dodges = 9;
   run.smashes = 4;
   run.lives = 2;
   run.elapsed = 69;
-  poseStreak(run, { count: 12, peak: 12, left: 4.6, mult: 2.6, pulse: 0.5, note: survived ? 'FREEDOM' : '' });
+  Object.assign(run.streak, { count: 12, peak: 12, left: 4.6, mult: 2.6, pulse: 0.5, note: survived ? 'FREEDOM' : '' });
   run.frenzy.uses = 2;
   run.soar.uses = 2;
   run.rush.uses = 2;
   run.cackle.uses = 2;
-  poseBird(run, { x: 640, y: survived ? 436 : 510, groundY: 560, wing: 2.8, bob: 3.1 });
+  Object.assign(run.bird, { x: 640, y: survived ? 436 : 510, groundY: 560, wing: 2.8, bob: 3.1, lean: 0 });
   run.soar.active = survived ? 1.2 : 0;
   run.soar.lift = survived ? 124 : 0;
   if (survived) {
-    run.particles.grainBurst(640, 300, 30);
-    run.particles.dustCloud(640, 340, 12);
+    run.particles.burst(30, 640, 300, 'spark', [HUES.goldLight, HUES.cream]);
+    run.particles.wash(640, 340, HUES.wheat, 12);
+    run.particles.burst(16, 560, 360, 'spark', [HUES.berryLight, HUES.gold]);
+    run.particles.burst(14, 706, 372, 'spark', [HUES.rallyLight, HUES.rally]);
   } else {
-    run.particles.featherBurst(640, 500, 22);
+    run.particles.burst(22, 640, 500, 'leaf', [HUES.feather, HUES.featherLight]);
   }
+  stagePowers(run, 'end');
 }
 
 function titleShot(run) {
@@ -166,6 +188,7 @@ function titleShot(run) {
   run.distance = 0;
   run.score = 0;
   run.best = 42880;
+  stagePowers(run, 'title');
 }
 
 export function stageShot(run) {

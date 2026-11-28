@@ -1,7 +1,7 @@
 import { clamp, VIEW } from './config.js';
 import { drawBackdrop } from './render/backdrop.js';
 import { drawProps } from './render/props.js';
-import { drawFarmer, drawDecoys, drawTurkey } from './render/actors.js';
+import { drawDecoys, drawFarmer, drawTurkey } from './render/actors.js';
 import { drawParticles } from './render/particles.js';
 import {
   drawBanner, drawFlashes, drawIntro, drawMuted, drawPopups,
@@ -16,7 +16,16 @@ export function createView(surface) {
   const ctx = surface.getContext('2d', { alpha: false });
   let dpr = 1;
   let focusX = 0;
-  const ui = { w: VIEW.width, h: VIEW.height, compact: false, scale: 1, offsetX: 0, offsetY: 0, cssW: VIEW.width, cssH: VIEW.height };
+  const ui = {
+    w: VIEW.width,
+    h: VIEW.height,
+    compact: false,
+    scale: 1,
+    offsetX: 0,
+    offsetY: 0,
+    cssW: VIEW.width,
+    cssH: VIEW.height
+  };
 
   function resize() {
     const cssW = Math.max(1, window.innerWidth);
@@ -56,6 +65,38 @@ export function createView(surface) {
     return { x: uiX + focusX, y: uiY, uiX, uiY };
   }
 
+  function drawWorld(run, clock) {
+    drawBackdrop(ctx, run, clock);
+    drawProps(ctx, run, clock);
+    drawDecoys(ctx, run, clock);
+    drawFarmer(ctx, run.farmer, run, clock);
+    if (run.screen !== 'title') drawTurkey(ctx, run.bird, run, clock);
+    drawParticles(ctx, run.particles);
+    drawSpeedLines(ctx, run, clock);
+    drawSpotlight(ctx, run);
+    drawWashes(ctx, run);
+    drawPopups(ctx, run);
+    drawFlashes(ctx, run);
+    drawVignette(ctx);
+  }
+
+  function drawUi(run, controls, clock, sound) {
+    if (run.screen === 'title') {
+      drawTitle(ctx, run, clock, ui);
+      return;
+    }
+    drawHud(ctx, run, ui);
+    if (run.screen === 'play') {
+      drawCoach(ctx, run, ui);
+      drawIntro(ctx, run);
+      drawBanner(ctx, run, ui);
+      drawTouch(ctx, ui, run, controls);
+    }
+    if (run.screen === 'paused') drawPause(ctx, run, clock, ui);
+    if (run.screen === 'end') drawEnd(ctx, run, clock, ui);
+    drawMuted(ctx, ui, sound.isOn());
+  }
+
   function draw(run, controls, clock, sound) {
     resize();
     focusX = ui.compact ? clamp(run.bird.x + 70 - ui.w / 2, 0, VIEW.width - ui.w) : 0;
@@ -72,35 +113,13 @@ export function createView(surface) {
     ctx.translate(ui.offsetX + shakeX, ui.offsetY + shakeY);
     ctx.scale(ui.scale, ui.scale);
     ctx.translate(-focusX, 0);
-    drawBackdrop(ctx, run, clock);
-    drawProps(ctx, run, clock);
-    drawDecoys(ctx, run, clock);
-    drawFarmer(ctx, run.farmer, run, clock);
-    if (run.screen !== 'title') drawTurkey(ctx, run.bird, run, clock);
-    drawParticles(ctx, run.particles);
-    drawSpeedLines(ctx, run, clock);
-    drawSpotlight(ctx, run);
-    drawWashes(ctx, run);
-    drawPopups(ctx, run);
-    drawFlashes(ctx, run);
-    drawVignette(ctx);
+    drawWorld(run, clock);
     ctx.restore();
 
     ctx.save();
     ctx.translate(ui.offsetX, ui.offsetY);
     ctx.scale(ui.scale, ui.scale);
-    if (run.screen === 'title') {
-      drawTitle(ctx, run, clock, ui);
-    } else {
-      drawHud(ctx, run, ui);
-      drawCoach(ctx, run, ui);
-      drawIntro(ctx, run);
-      drawBanner(ctx, run, ui);
-      drawTouch(ctx, ui, run, controls);
-      if (run.screen === 'paused') drawPause(ctx, run, clock, ui);
-      if (run.screen === 'end') drawEnd(ctx, run, clock, ui);
-      drawMuted(ctx, ui, sound.isOn());
-    }
+    drawUi(run, controls, clock, sound);
     ctx.restore();
   }
 

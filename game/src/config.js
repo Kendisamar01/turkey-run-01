@@ -2,36 +2,42 @@ export const VIEW = Object.freeze({ width: 1280, height: 800, horizon: 500, floo
 
 export const HUES = Object.freeze({
   night: '#1b1018',
-  plum: '#2b1826',
-  plumLight: '#43253c',
+  plum: '#33203a',
+  plumLight: '#4b2a48',
   cream: '#fff3d6',
-  creamDim: '#d9c8ad',
+  creamDim: '#d7bfa6',
   gold: '#f6bd55',
   goldLight: '#ffe09a',
-  amber: '#e98b36',
-  rust: '#b85434',
-  leaf: '#cf6a32',
-  leafDeep: '#8d3529',
-  moss: '#65743a',
-  wheat: '#d9a65a',
-  feather: '#b45b38',
-  featherLight: '#e89b62',
-  farmer: '#54708a',
-  farmerDark: '#31465e',
-  denim: '#5b7590',
-  skin: '#d99c72',
-  metal: '#aeb7bd',
-  metalDark: '#66727b',
-  oven: '#4c3136',
-  ovenGlow: '#ff8e42',
-  steam: '#cfe1dc',
-  rose: '#ef8f9e',
-  cider: '#e2a24b',
-  pepper: '#d8463d',
-  shield: '#e4a94e',
-  good: '#93c26b',
-  bad: '#ef6a5e',
-  ink: '#140d14'
+  amber: '#e9a85c',
+  rust: '#b95f3c',
+  leaf: '#d8894d',
+  leafDeep: '#8f4f36',
+  moss: '#687a49',
+  wheat: '#d9b56e',
+  feather: '#c98c5a',
+  featherLight: '#fff0cd',
+  farmer: '#4c6375',
+  farmerDark: '#2d3f50',
+  denim: '#3f5771',
+  skin: '#e0aa80',
+  metal: '#c9d0d2',
+  metalDark: '#74818a',
+  oven: '#4a3035',
+  ovenGlow: '#ff9b52',
+  steam: '#d7e4e6',
+  rose: '#ef9fa2',
+  cider: '#e6a24b',
+  pepper: '#d84b46',
+  shield: '#8fd0d0',
+  good: '#a8d98b',
+  bad: '#ff7272',
+  berry: '#cf4d63',
+  berryLight: '#ff8b9b',
+  pumpkin: '#e8843c',
+  pumpkinLight: '#ffc46b',
+  rally: '#9fd9df',
+  rallyLight: '#e2fbff',
+  ink: '#120d14'
 });
 
 export const SPECS = Object.freeze({
@@ -42,15 +48,13 @@ export const SPECS = Object.freeze({
   maxSpeed: 20.6,
   startDrift: 440,
   driftGain: 170,
-  scorePerMetre: 25,
-
+  scorePerMetre: 26,
   birdXMin: 118,
   birdXMax: 828,
   birdYMin: 314,
   birdYMax: 662,
   birdSpeedX: 480,
   birdSpeedY: 382,
-
   veilTime: 2.4,
   veilCover: 1.65,
   veilCooldown: 3,
@@ -60,7 +64,6 @@ export const SPECS = Object.freeze({
   decoyCooldown: 5.4,
   decoyLife: 3.8,
   decoyMax: 2,
-
   frenzyTime: 5,
   soarTime: 3.9,
   rushTime: 2.5,
@@ -69,7 +72,24 @@ export const SPECS = Object.freeze({
   fanCooldown: 4.4,
   fanReach: 268,
   fanBand: 150,
-
+  volleyTime: 3.8,
+  volleyCooldown: 4.1,
+  volleyReach: 560,
+  volleyBand: 196,
+  volleyShotGap: 0.24,
+  feastTime: 4.2,
+  feastCooldown: 3.6,
+  feastReach: 310,
+  feastBand: 190,
+  feastPickGap: 0.18,
+  rallyTime: 5.4,
+  rallyCooldown: 5.8,
+  rallyReach: 360,
+  rallyBand: 180,
+  rallyBirdGap: 0.18,
+  rallyRescueGap: 0.28,
+  sneakScore: 340,
+  sneakTick: 0.85,
   streakWindow: 5.8,
   streakCap: 18,
   grace: 1.9,
@@ -77,8 +97,7 @@ export const SPECS = Object.freeze({
   intro: 2.2,
   coach: 22,
   freeze: 0.075,
-  particleCap: 280,
-
+  particleCap: 320,
   farmerWalk: 190,
   farmerChase: 272,
   farmerPressure: 22,
@@ -87,12 +106,10 @@ export const SPECS = Object.freeze({
   farmerGrab: 44,
   sight: 650,
   sightDodge: 230,
-
   pickupRadius: 64,
   nearRadius: 116,
   smashReach: 200,
   smashBand: 138,
-
   spawnLow: 1.55,
   spawnHigh: 2.16,
   spawnLowGain: 0.46,
@@ -119,7 +136,7 @@ export const SPECS = Object.freeze({
 });
 
 export const SCENES = Object.freeze([
-  {
+  Object.freeze({
     id: 'farmyard',
     name: 'AUTUMN FARMYARD',
     note: 'The orchard is awake. Run!',
@@ -128,50 +145,45 @@ export const SCENES = Object.freeze([
     skyBottom: '#c36a43',
     ground: '#6d4a32',
     accent: '#e9a85c'
-  },
-  {
+  }),
+  Object.freeze({
     id: 'barn',
     name: 'LANTERN BARN',
     note: 'Lanterns, hay and hungry eyes.',
     from: 300,
-    skyTop: '#2f1b30',
-    skyBottom: '#8a4a35',
-    ground: '#59382b',
-    accent: '#f2b767'
-  },
-  {
+    skyTop: '#3d2436',
+    skyBottom: '#9a563b',
+    ground: '#5d3f2e',
+    accent: '#f6bd55'
+  }),
+  Object.freeze({
     id: 'kitchen',
     name: 'THE KITCHEN',
     note: 'Ovens! Knives! Do not become dinner.',
     from: 600,
-    skyTop: '#281722',
-    skyBottom: '#70403b',
-    ground: '#513038',
-    accent: '#f0a15a'
-  }
+    skyTop: '#40232f',
+    skyBottom: '#a34b3f',
+    ground: '#6c4b42',
+    accent: '#ff9b52'
+  })
 ]);
 
-export const MENU = Object.freeze({
-  start: { x: 512, y: 558, w: 256, h: 58 },
-  resume: { x: 512, y: 506, w: 256, h: 54 },
-  again: { x: 512, y: 612, w: 256, h: 54 }
-});
-
-export const RECORD_KEY = 'gobble-getaway.record.v9';
+export const RECORD_KEY = 'gobble-getaway.record.v11';
 
 export function clamp(value, low, high) {
-  return value < low ? low : value > high ? high : value;
+  if (value < low) return low;
+  if (value > high) return high;
+  return value;
 }
 
 export function sceneAt(distance) {
-  let index = 0;
-  for (let i = 1; i < SCENES.length; i += 1) {
-    if (distance >= SCENES[i].from) index = i;
+  for (let index = SCENES.length - 1; index >= 0; index -= 1) {
+    if (distance >= SCENES[index].from) return SCENES[index];
   }
-  return SCENES[index];
+  return SCENES[0];
 }
 
 export function streakFactor(tally) {
-  const steps = Math.min(6, Math.floor(Math.min(SPECS.streakCap, tally) / 3));
-  return 1 + steps * 0.4;
+  const capped = Math.min(SPECS.streakCap, Math.max(0, tally));
+  return 1 + Math.min(6, Math.floor(capped / 3)) * 0.4;
 }

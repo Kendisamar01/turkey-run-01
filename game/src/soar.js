@@ -1,4 +1,4 @@
-import { clamp, SPECS } from './config.js';
+import { SPECS, HUES } from './config.js';
 import { easeOut, easeTo } from './tween.js';
 
 export function makeSoar() {
@@ -6,12 +6,13 @@ export function makeSoar() {
 }
 
 export function feedSoar(meter, amount, sound) {
+  if (amount <= 0 || meter.active > 0) return;
   const before = meter.charge;
-  meter.charge = clamp(before + amount, 0, 100);
-  if (meter.charge >= 100 && before < 100) {
+  meter.charge = Math.min(100, meter.charge + amount);
+  if (before < 100 && meter.charge >= 100) {
     meter.ready = true;
     meter.pulse = 1;
-    if (sound) sound.cue('meter');
+    sound?.cue('meter');
   }
 }
 
@@ -20,23 +21,37 @@ export function igniteSoar(meter, sound) {
   meter.charge = 0;
   meter.ready = false;
   meter.active = SPECS.soarTime;
-  meter.uses += 1;
   meter.grace = 0.6;
+  meter.uses += 1;
   meter.pulse = 1;
-  if (sound) sound.cue('soar');
+  sound?.cue('soar');
   return true;
 }
 
 export function tickSoar(meter, dt) {
-  if (meter.active > 0) meter.active = Math.max(0, meter.active - dt);
+  meter.active = Math.max(0, meter.active - dt);
   meter.grace = Math.max(0, meter.grace - dt);
-  meter.pulse = Math.max(0, meter.pulse - dt * 1.8);
-  let target = 0;
-  if (meter.active > 0) {
-    const into = SPECS.soarTime - meter.active;
-    const rise = easeOut(Math.min(1, into / 0.62));
-    const fall = easeOut(Math.min(1, meter.active / 0.7));
-    target = 162 * Math.min(rise, fall);
-  }
+  meter.pulse = Math.max(0, meter.pulse - dt * 1.6);
+  const risen = SPECS.soarTime - meter.active;
+  const target = 162 * Math.min(easeOut(risen / 0.62), easeOut(meter.active / 0.7));
   meter.lift = easeTo(meter.lift, target, meter.active > 0 ? 8 : 10, dt);
+  if (meter.lift < 0.4) meter.lift = 0;
+}
+
+export function drawSoarWorld(ctx, run) {
+  if (run.soar.lift <= 1) return;
+  const x = run.bird.x - run.worldX;
+  const y = run.bird.y;
+  ctx.save();
+  ctx.globalAlpha = Math.min(0.5, run.soar.lift / 300);
+  ctx.strokeStyle = HUES.cream;
+  ctx.lineWidth = 3;
+  for (let index = 0; index < 5; index += 1) {
+    const spread = (index - 2) * 16;
+    ctx.beginPath();
+    ctx.moveTo(x + spread, y + 30);
+    ctx.quadraticCurveTo(x + spread * 1.5, y + 80, x + spread * 0.5, y + 130 + run.soar.lift * 0.3);
+    ctx.stroke();
+  }
+  ctx.restore();
 }

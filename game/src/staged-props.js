@@ -1,8 +1,11 @@
 import { makeProp } from './hazards.js';
 
-export function stagedProp(type, x, y, extra) {
-  const prop = makeProp(type, x, y, extra || {});
+export function stagedProp(kind, x, y, extra) {
+  const prop = makeProp(kind, x, y, extra || {}, Math.random);
   prop.age = 1.4;
+  prop.smashed = false;
+  prop.nearSeen = true;
+  prop.used = true;
   return prop;
 }
 

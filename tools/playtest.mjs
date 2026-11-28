@@ -32,6 +32,9 @@ try {
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => document.querySelector('#announcement').textContent.startsWith('Running'), { timeout: 5000 });
   await page.keyboard.down('ArrowRight');
+  await new Promise((resolve) => setTimeout(resolve, 620));
+  await page.keyboard.press('Space');
+  await page.waitForFunction(() => window.__gameDebug().turkey.hidden, { timeout: 3000 });
   await page.keyboard.down('ArrowUp');
   await new Promise((resolve) => setTimeout(resolve, 500));
   await page.keyboard.up('ArrowUp');
@@ -39,8 +42,6 @@ try {
   await page.waitForFunction(() => window.__gameDebug().decoys > 0, { timeout: 3000 });
   await page.keyboard.press('Shift');
   await new Promise((resolve) => setTimeout(resolve, 80));
-  await page.keyboard.press('Space');
-  await new Promise((resolve) => setTimeout(resolve, 350));
   await page.evaluate(() => window.__gameTest.chargeFrenzy());
   await page.keyboard.press('g');
   await page.waitForFunction(() => window.__gameDebug().frenzy.active > 0, { timeout: 3000 });
@@ -59,11 +60,20 @@ try {
   await page.evaluate(() => window.__gameTest.chargeFan());
   await page.keyboard.press('k');
   await page.waitForFunction(() => window.__gameDebug().fan.active > 0, { timeout: 3000 });
+  await page.evaluate(() => window.__gameTest.chargeVolley());
+  await page.keyboard.press('z');
+  await page.waitForFunction(() => window.__gameDebug().volley.active > 0, { timeout: 3000 });
+  await page.evaluate(() => window.__gameTest.chargeFeast());
+  await page.keyboard.press('y');
+  await page.waitForFunction(() => window.__gameDebug().feast.active > 0, { timeout: 3000 });
+  await page.evaluate(() => window.__gameTest.chargeRally());
+  await page.keyboard.press('u');
+  await page.waitForFunction(() => window.__gameDebug().rally.active > 0, { timeout: 3000 });
   await new Promise((resolve) => setTimeout(resolve, 350));
   await page.keyboard.up('ArrowRight');
   const desktop = await page.evaluate(() => window.__gameDebug());
   console.log('desktop debug:', desktop);
-  for (const key of ['move', 'hide', 'dash', 'decoy', 'frenzy', 'soar', 'cackle', 'gravy', 'fan']) {
+  for (const key of ['move', 'hide', 'dash', 'decoy', 'frenzy', 'soar', 'cackle', 'glide', 'fan', 'volley', 'feast', 'rally']) {
     if (!desktop.tutorial[key]) throw new Error(`desktop tutorial did not register ${key}`);
   }
   if (desktop.frenzy.uses !== 1) throw new Error('frenzy did not activate');
@@ -72,6 +82,9 @@ try {
   if (desktop.spin.uses !== 1) throw new Error('husk spin did not activate');
   if (desktop.glide.uses !== 1) throw new Error('gravy glide did not activate');
   if (desktop.fan.uses !== 1) throw new Error('feather fan did not activate');
+  if (desktop.volley.uses !== 1) throw new Error('cranberry volley did not activate');
+  if (desktop.feast.uses !== 1) throw new Error('harvest feast did not activate');
+  if (desktop.rally.uses !== 1) throw new Error('gobble rally did not activate');
 
   await page.keyboard.press('p');
   await page.waitForFunction(() => window.__gameDebug().screen === 'paused', { timeout: 3000 });
@@ -83,17 +96,35 @@ try {
     const bounds = node.getBoundingClientRect();
     return { css: [Math.round(bounds.width), Math.round(bounds.height)], pixels: [node.width, node.height] };
   }));
-  await page.mouse.click(186, 598);
+  await page.keyboard.down('ArrowRight');
+  await new Promise((resolve) => setTimeout(resolve, 520));
+  await page.keyboard.up('ArrowRight');
+  await page.mouse.click(320, 598);
   await new Promise((resolve) => setTimeout(resolve, 160));
   const mobile = await page.evaluate(() => window.__gameDebug());
   console.log('portrait debug after HIDE tap:', mobile);
   if (!mobile.turkey.hidden) throw new Error('portrait HIDE button did not fire');
+
+  await page.evaluate(() => window.__gameTest.chargeRally());
+  await page.mouse.click(320, 560);
+  await page.waitForFunction(() => window.__gameDebug().rally.active > 0, { timeout: 3000 });
+  const mobileRally = await page.evaluate(() => window.__gameDebug());
+  console.log('portrait debug after RALLY tap:', mobileRally);
+  if (mobileRally.rally.uses !== 1) throw new Error('portrait RALLY button did not fire');
+
   await page.evaluate(() => window.__gameTest.chargeFan());
-  await page.mouse.click(264, 687);
+  await page.mouse.click(320, 729);
   await page.waitForFunction(() => window.__gameDebug().fan.active > 0, { timeout: 3000 });
   const mobileFan = await page.evaluate(() => window.__gameDebug());
   console.log('portrait debug after FAN tap:', mobileFan);
   if (mobileFan.fan.uses !== 1) throw new Error('portrait FAN button did not fire');
+
+  await page.evaluate(() => window.__gameTest.chargeVolley());
+  await page.mouse.click(320, 767);
+  await page.waitForFunction(() => window.__gameDebug().volley.active > 0, { timeout: 3000 });
+  const mobileVolley = await page.evaluate(() => window.__gameDebug());
+  console.log('portrait debug after BERRY tap:', mobileVolley);
+  if (mobileVolley.volley.uses !== 1) throw new Error('portrait BERRY button did not fire');
 
   await page.goto(`${base}/?shot=kitchen&seed=7`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__shotReady === true, { timeout: 15000 });
@@ -107,8 +138,11 @@ try {
   if (staged.cackle.active <= 0 || staged.cackle.uses !== 1) throw new Error('kitchen staging missing cackle');
   if (staged.glide.active <= 0 || staged.glide.uses < 1) throw new Error('kitchen staging missing gravy glide');
   if (!staged.fan || staged.fan.active <= 0 || staged.fan.uses < 1) throw new Error('kitchen staging missing feather fan');
-  if (!staged.hazards.some((item) => item.type === 'flask')) throw new Error('kitchen staging missing cider flask');
-  if (!staged.hazards.some((item) => item.type === 'pepper')) throw new Error('kitchen staging missing chili pepper');
+  if (!staged.volley || staged.volley.active <= 0 || staged.volley.uses < 1) throw new Error('kitchen staging missing cranberry volley');
+  if (!staged.feast || staged.feast.active <= 0 || staged.feast.uses < 1) throw new Error('kitchen staging missing harvest feast');
+  if (!staged.rally || staged.rally.active <= 0 || staged.rally.uses < 1) throw new Error('kitchen staging missing gobble rally');
+  if (!staged.hazards.kinds.flask) throw new Error('kitchen staging missing cider flask');
+  if (!staged.hazards.kinds.pepper) throw new Error('kitchen staging missing chili pepper');
 
   console.log('problems:', problems.length ? problems : 'none');
   if (problems.length) throw new Error(`playtest problems: ${problems.join(' | ')}`);

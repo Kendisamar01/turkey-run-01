@@ -1,16 +1,21 @@
-export function limit01(value) {
-  return value < 0 ? 0 : value > 1 ? 1 : value;
+export function clamp01(value) {
+  return Math.min(1, Math.max(0, value));
 }
 
 export function easeOut(value) {
-  const t = limit01(value);
-  return 1 - Math.pow(1 - t, 3);
+  const t = clamp01(value);
+  return 1 - (1 - t) * (1 - t) * (1 - t);
+}
+
+export function easeInOut(value) {
+  const t = clamp01(value);
+  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 }
 
 export function easeBack(value) {
-  const t = limit01(value);
-  const c = 1.7;
-  return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2);
+  const t = clamp01(value);
+  const overshoot = 1.7;
+  return 1 + (overshoot + 1) * Math.pow(t - 1, 3) + overshoot * Math.pow(t - 1, 2);
 }
 
 export function breathe(clock, speed, spread) {

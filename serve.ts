@@ -19,10 +19,11 @@ const contentTypes = new Map([
   ['.jpg', 'image/jpeg'],
   ['.jpeg', 'image/jpeg'],
   ['.svg', 'image/svg+xml'],
-  ['.wav', 'audio/wav']
+  ['.wav', 'audio/wav'],
+  ['.webp', 'image/webp']
 ]);
 
-createServer((request, response) => {
+function serve(request, response) {
   let route;
   try {
     route = decodeURIComponent(new URL(request.url || '/', 'http://localhost').pathname);
@@ -52,13 +53,16 @@ createServer((request, response) => {
   response.writeHead(200, {
     'content-type': contentTypes.get(extname(file).toLowerCase()) || 'application/octet-stream',
     'content-length': size,
-    'cache-control': 'no-store'
+    'cache-control': 'no-store',
+    'x-content-type-options': 'nosniff'
   });
   if (request.method === 'HEAD') {
     response.end();
     return;
   }
   createReadStream(file).pipe(response);
-}).listen(port, '127.0.0.1', () => {
-  console.log(`game/ is on http://localhost:${port}`);
+}
+
+createServer(serve).listen(port, '127.0.0.1', () => {
+  console.log(`game/ is on port ${port}`);
 });

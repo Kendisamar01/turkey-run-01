@@ -1,236 +1,488 @@
-import { clamp, SPECS } from './config.js';
+import { HUES, SPECS, VIEW, clamp } from './config.js';
+import { easeOut } from './tween.js';
 
-const FORMS = {
-  knife: { speed: 178, spin: 7.3, w: 76, h: 36, threat: true, radius: 34 },
-  pan: { speed: 214, spin: 3.4, w: 96, h: 58, threat: true, radius: 42 },
-  roller: { speed: 264, spin: 9, w: 110, h: 46, threat: true, radius: 38 },
-  pie: { speed: 108, spin: 8, w: 78, h: 42, threat: true, radius: 30 },
-  rake: { speed: 76, spin: 0, w: 104, h: 54, threat: true, radius: 34 },
-  oven: { speed: 0, spin: 0, w: 138, h: 116, threat: true, radius: 54, static: true },
-  steam: { speed: 0, spin: 0, w: 66, h: 252, threat: true, radius: 0, static: true },
-  cover: { speed: 0, spin: 0, w: 118, h: 96, threat: false, static: true },
-  corn: { speed: 60, spin: 2.4, w: 40, h: 48, pickup: true },
-  goldencorn: { speed: 58, spin: 3.1, w: 44, h: 52, pickup: true },
-  shield: { speed: 54, spin: 1.8, w: 52, h: 54, pickup: true },
-  flask: { speed: 66, spin: 2.6, w: 42, h: 56, pickup: true },
-  pepper: { speed: 70, spin: 4.2, w: 40, h: 56, pickup: true }
+const BASES = {
+  corn: { w: 42, h: 46, cycle: 1.2 },
+  golden: { w: 46, h: 50, cycle: 0.9 },
+  shield: { w: 48, h: 52, cycle: 1.1 },
+  flask: { w: 42, h: 50, cycle: 1.3 },
+  pepper: { w: 40, h: 48, cycle: 1 },
+  hay: { w: 128, h: 96, cycle: 2.4 },
+  barrel: { w: 96, h: 110, cycle: 2.8 },
+  knife: { w: 108, h: 96, cycle: 1.9 },
+  pan: { w: 104, h: 92, cycle: 2.1 },
+  oven: { w: 136, h: 138, cycle: 5.4 },
+  steam: { w: 96, h: 136, cycle: 3.4 },
+  roller: { w: 116, h: 78, cycle: 1.5 }
 };
 
-const TABLES = {
-  farmyard: { goldencorn: 10, shield: 12, cover: 16, corn: 38, rake: 24 },
-  barn: { goldencorn: 10, shield: 12, cover: 14, corn: 24, rake: 16, knife: 14, pan: 10, pie: 6 },
-  kitchen: { goldencorn: 10, shield: 12, cover: 10, corn: 22, knife: 20, pan: 16, pie: 10, oven: 10 }
-};
+const PICKUPS = new Set(['corn', 'golden', 'shield', 'flask', 'pepper']);
+const HAZARDS = new Set(['knife', 'pan', 'oven', 'steam', 'roller']);
+const COVER = new Set(['hay', 'barrel']);
 
-const LANES = [360, 440, 520, 600];
-const PICKUPS = new Set(['corn', 'goldencorn', 'shield', 'flask', 'pepper']);
-
-function rollType(random, sceneId) {
-  const table = TABLES[sceneId] || TABLES.farmyard;
-  let total = 0;
-  for (const key in table) total += table[key];
-  let target = random.next() * total;
-  for (const key in table) {
-    target -= table[key];
-    if (target <= 0) return key;
-  }
-  return 'corn';
-}
-
-export function makeProp(type, x, y, extra) {
-  const form = FORMS[type] || FORMS.corn;
-  const prop = {
-    type, x, y,
-    w: form.w, h: form.h,
-    rot: 0, age: 0,
-    cycle: Math.random() * 1.3,
-    live: false, warning: false,
-    spent: false, smashed: false, struck: false, near: false
+export function makeProp(type, x, y, extra, random) {
+  const roll = typeof random === 'function' ? random : random?.next || Math.random;
+  const base = BASES[type] || BASES.corn;
+  return {
+    kind: type,
+    x,
+    y,
+    w: extra?.w || base.w,
+    h: extra?.h || base.h,
+    age: extra?.age === undefined ? roll() * 1.4 : extra.age,
+    cycle: extra?.cycle || base.cycle * (0.84 + roll() * 0.32),
+    phase: extra?.phase === undefined ? roll() : extra.phase,
+    vx: extra?.vx || 0,
+    lit: false,
+    smashed: false,
+    used: false,
+    nearSeen: false,
+    flash: 0,
+    spin: (roll() - 0.5) * 0.7,
+    glow: roll() * Math.PI * 2
   };
-  return extra ? Object.assign(prop, extra) : prop;
 }
 
 export function makeProps() {
-  return {
-    items: [],
-    spawn: 1.7,
-    wave: 8.8,
-    oven: 6.4,
-    steam: 5.8,
-    roller: 7.2,
-    flask: 7.8,
-    pepper: 10.5,
-    lesson: false
-  };
+  return [];
 }
 
 export function resetProps(props, random) {
-  props.items.length = 0;
-  props.spawn = 1.7;
-  props.wave = random.between(8.6, 11.4);
-  props.oven = random.between(SPECS.ovenLow, SPECS.ovenHigh);
-  props.steam = random.between(SPECS.steamLow, SPECS.steamHigh);
-  props.roller = random.between(SPECS.rollerLow, SPECS.rollerHigh);
-  props.flask = random.between(SPECS.flaskLow, SPECS.flaskHigh);
-  props.pepper = random.between(SPECS.pepperLow, SPECS.pepperHigh);
-  props.lesson = false;
+  props.length = 0;
+  props.push(makeProp('hay', 520, 548, { cycle: 2.4 }, random));
+  props.push(makeProp('barrel', 790, 586, { cycle: 2.8 }, random));
+  props.push(makeProp('corn', 360, 514, {}, random));
+  props.push(makeProp('corn', 650, 470, {}, random));
+  props.push(makeProp('shield', 920, 440, {}, random));
+
+  const at = (type, from, low, high) => from + random.between(low, high);
+  return {
+    nextSpawn: at('any', SPECS.spawnLow, 0, SPECS.spawnHigh - SPECS.spawnLow),
+    nextWave: SPECS.waveFrom,
+    nextOven: at('oven', SPECS.ovenFrom, 0, SPECS.ovenHigh - SPECS.ovenLow),
+    nextSteam: at('steam', SPECS.steamFrom, 0, SPECS.steamHigh - SPECS.steamLow),
+    nextRoller: at('roller', SPECS.rollerFrom, 0, SPECS.rollerHigh - SPECS.rollerLow),
+    nextFlask: at('flask', SPECS.flaskFrom, 0, SPECS.flaskHigh - SPECS.flaskLow),
+    nextPepper: at('pepper', SPECS.pepperFrom, 0, SPECS.pepperHigh - SPECS.pepperLow)
+  };
 }
 
-function addProp(props, random, type, y, offset) {
-  if (props.items.length >= 22) return null;
-  const prop = makeProp(
-    type,
-    1330 + random.between(0, 110) + (offset || 0),
-    y === undefined ? random.pick(LANES) : y,
-    { rot: random.between(-0.3, 0.3) }
-  );
-  props.items.push(prop);
-  return prop;
+export function updateProp(prop, dt, run) {
+  prop.age += dt;
+  prop.flash = Math.max(0, prop.flash - dt * 3);
+  if (prop.smashed) return;
+  prop.x -= run.speed * dt;
+  if (COVER.has(prop.kind)) prop.y += Math.sin(prop.age * 1.4) * dt * 5;
+  if (prop.kind === 'oven' || prop.kind === 'steam') {
+    prop.phase += dt / prop.cycle;
+    if (prop.phase >= 1) prop.phase -= Math.floor(prop.phase);
+    prop.lit = prop.phase > 0.56;
+    if (prop.lit && Math.random() < dt * 12) {
+      run.particles.burst(1, prop.x, prop.y + prop.h * 0.1, 'smoke', ['#d7e4e6', '#ff9b52']);
+    }
+  } else if (prop.kind === 'roller') {
+    prop.x += prop.vx * dt;
+  } else {
+    prop.glow += dt * 2.4;
+  }
 }
 
-function schedule(props, run, dt, events) {
+function spawnPack(run, events) {
   const random = run.random;
-  const progress = run.progress;
-  if (!props.lesson && run.distance > 26 && run.distance < 150) {
-    props.lesson = true;
-    addProp(props, random, 'corn', 520, 0);
+  const pattern = random.next();
+  const laneY = () => random.between(SPECS.birdYMin + 30, SPECS.birdYMax - 20);
+  const origin = VIEW.width + 90;
+  if (pattern < 0.42) {
+    for (let index = 0; index < 3; index += 1) {
+      run.props.push(makeProp(index === 1 && random.chance(0.2) ? 'golden' : 'corn', origin + index * 92, laneY(), {}, random));
+    }
+  } else if (pattern < 0.62) {
+    const kind = random.chance(0.5) ? 'knife' : 'pan';
+    run.props.push(makeProp(kind, origin, laneY(), { cycle: random.between(1.6, 2.4) }, random));
+    run.props.push(makeProp('corn', origin + 130, laneY(), {}, random));
+  } else if (pattern < 0.78) {
+    run.props.push(makeProp(random.chance(0.5) ? 'hay' : 'barrel', origin, random.between(520, 620), {}, random));
+    run.props.push(makeProp('corn', origin + 180, laneY(), {}, random));
+  } else if (pattern < 0.92) {
+    run.props.push(makeProp(shieldOrCorn(run), origin, laneY(), {}, random));
+  } else {
+    run.props.push(makeProp('golden', origin, laneY(), {}, random));
   }
-
-  const approach = run.distance > SPECS.kitchenWarn && run.distance < SCENE_START;
-  const breathing = approach ? 1.22 : 1;
-  props.spawn -= dt;
-  if (props.spawn <= 0) {
-    props.spawn = random.between(
-      clamp(SPECS.spawnLow - progress * SPECS.spawnLowGain, 0.9, 1.6),
-      clamp(SPECS.spawnHigh - progress * SPECS.spawnHighGain, 1.25, 2.18)
-    ) * breathing;
-    if (run.distance < SPECS.finish - 26) addProp(props, random, rollType(random, run.scene.id));
-  }
-
-  props.wave -= dt;
-  if (props.wave <= 0 && run.distance > SPECS.waveFrom) {
-    props.wave = (random.between(SPECS.waveLow, SPECS.waveHigh) - progress * 1.2) * breathing;
-    const lane = random.pick(LANES);
-    const first = addProp(props, random, run.sceneIndex === 0 ? 'rake' : 'knife', lane, 0);
-    addProp(props, random, 'corn', lane === 600 ? 520 : lane + 80, first ? 94 : 0);
-    events.push('wave');
-  }
-
-  props.oven -= dt;
-  if (props.oven <= 0 && run.distance > SPECS.ovenFrom) {
-    props.oven = random.between(SPECS.ovenLow, SPECS.ovenHigh);
-    addProp(props, random, 'oven', random.pick([500, 650]));
-  }
-
-  props.steam -= dt;
-  if (props.steam <= 0 && run.distance > SPECS.steamFrom) {
-    props.steam = random.between(SPECS.steamLow, SPECS.steamHigh);
-    addProp(props, random, 'steam', 660);
-  }
-
-  props.roller -= dt;
-  if (props.roller <= 0 && run.distance > SPECS.rollerFrom) {
-    props.roller = random.between(SPECS.rollerLow, SPECS.rollerHigh);
-    addProp(props, random, 'roller', random.pick([520, 620]));
-  }
-
-  props.flask -= dt;
-  if (props.flask <= 0 && run.distance > SPECS.flaskFrom) {
-    props.flask = random.between(SPECS.flaskLow, SPECS.flaskHigh);
-    addProp(props, random, 'flask', random.pick([420, 500, 580]));
-  }
-
-  props.pepper -= dt;
-  if (props.pepper <= 0 && run.distance > SPECS.pepperFrom) {
-    props.pepper = random.between(SPECS.pepperLow, SPECS.pepperHigh);
-    addProp(props, random, 'pepper', random.pick([440, 540, 620]));
-  }
+  events.push('wave');
 }
 
-const SCENE_START = 600;
+function shieldOrCorn(run) {
+  return run.random.chance(0.24) ? 'shield' : 'corn';
+}
+
+function smashable(run) {
+  return run.bird.burst > 0 || run.spin.active > 0 || run.fan.active > 0 ||
+    run.volley.active > 0 || run.feast.active > 0 || run.cackle.active > 0;
+}
+
+function collides(prop, bird) {
+  const dx = Math.abs(prop.x - bird.x);
+  const dy = Math.abs(prop.y - bird.y);
+  return dx < prop.w * 0.55 + 22 && dy < prop.h * 0.55 + 20;
+}
 
 export function moveProps(props, bird, run, dt, events) {
-  schedule(props, run, dt, events);
-  const fanActive = run.fan && run.fan.active > 0;
-  const safe = bird.veiled || bird.dodge > 0 || bird.grace > 0
-    || run.frenzy.active > 0 || run.soar.active > 0
-    || run.rush.active > 0 || run.cackle.active > 0
-    || run.soar.lift > 70 || fanActive;
-  let smashWindow = run.rush.active > 0 ? SPECS.smashReach : 0;
-  if (run.cackle.active > 0) smashWindow = Math.max(smashWindow, 1040);
-  if (fanActive) smashWindow = Math.max(smashWindow, SPECS.fanReach);
-  let smashBand = SPECS.smashBand + (run.cackle.active > 0 ? 90 : 0);
-  if (fanActive) smashBand = Math.max(smashBand, SPECS.fanBand);
+  const schedule = run.schedule;
+  const distance = run.distance;
 
-  for (let i = props.items.length - 1; i >= 0; i -= 1) {
-    const item = props.items[i];
-    const form = FORMS[item.type] || FORMS.corn;
-    item.age += dt;
-    if (!form.static) {
-      const pace = run.drift + form.speed + (PICKUPS.has(item.type) || item.type === 'cover' ? 0 : run.progress * 32);
-      item.x -= pace * dt;
-    }
-    item.rot += form.spin * dt;
-    if (item.type === 'steam') {
-      item.cycle += dt;
-      const phase = item.cycle % 3;
-      item.warning = phase > 0.55 && phase < 1.12;
-      item.live = phase >= 1.12 && phase < 1.94;
-    }
-    if (item.x < -210) {
-      props.items.splice(i, 1);
+  while (distance >= schedule.nextSpawn) {
+    spawnPack(run, events);
+    schedule.nextSpawn += Math.max(0.72, run.random.between(
+      SPECS.spawnLow - SPECS.spawnLowGain * run.progress,
+      SPECS.spawnHigh - SPECS.spawnHighGain * run.progress
+    ));
+  }
+  while (distance >= schedule.nextWave) {
+    events.push('wave');
+    schedule.nextWave += run.random.between(SPECS.waveLow, SPECS.waveHigh);
+  }
+  if (distance >= SPECS.ovenFrom && distance >= schedule.nextOven) {
+    props.push(makeProp('oven', VIEW.width + 120, run.random.between(470, 610), {}, run.random));
+    schedule.nextOven = distance + run.random.between(SPECS.ovenLow, SPECS.ovenHigh);
+  }
+  if (distance >= SPECS.steamFrom && distance >= schedule.nextSteam) {
+    props.push(makeProp('steam', VIEW.width + 120, run.random.between(430, 570), {}, run.random));
+    schedule.nextSteam = distance + run.random.between(SPECS.steamLow, SPECS.steamHigh);
+  }
+  if (distance >= SPECS.rollerFrom && distance >= schedule.nextRoller) {
+    props.push(makeProp('roller', VIEW.width + 120, run.random.between(430, 560), { vx: -60 }, run.random));
+    schedule.nextRoller = distance + run.random.between(SPECS.rollerLow, SPECS.rollerHigh);
+  }
+  if (distance >= SPECS.flaskFrom && distance >= schedule.nextFlask) {
+    props.push(makeProp('flask', VIEW.width + 90, run.random.between(SPECS.birdYMin + 30, SPECS.birdYMax - 20), {}, run.random));
+    schedule.nextFlask = distance + run.random.between(SPECS.flaskLow, SPECS.flaskHigh);
+  }
+  if (distance >= SPECS.pepperFrom && distance >= schedule.nextPepper) {
+    props.push(makeProp('pepper', VIEW.width + 90, run.random.between(SPECS.birdYMin + 30, SPECS.birdYMax - 20), {}, run.random));
+    schedule.nextPepper = distance + run.random.between(SPECS.pepperLow, SPECS.pepperHigh);
+  }
+
+  const autoRadius = run.feast.active > 0 ? SPECS.feastReach : 0;
+  const autoBand = run.feast.active > 0 ? SPECS.feastBand : 0;
+
+  for (let index = props.length - 1; index >= 0; index -= 1) {
+    const prop = props[index];
+    updateProp(prop, dt, run);
+    if (prop.smashed) {
+      if (prop.age > 1.5 || prop.x < -180) props.splice(index, 1);
       continue;
     }
-    if (item.spent) continue;
+    if (prop.x < -200) {
+      props.splice(index, 1);
+      continue;
+    }
 
-    if (form.pickup) {
-      if (Math.abs(item.x - bird.x) < SPECS.pickupRadius && Math.abs(item.y - bird.groundY) < SPECS.pickupRadius) {
-        item.spent = true;
-        events.pickups.push({ type: item.type, item });
+    if (PICKUPS.has(prop.kind)) {
+      const close = Math.abs(prop.x - bird.x) < SPECS.pickupRadius && Math.abs(prop.y - bird.y) < SPECS.pickupRadius;
+      const swept = autoRadius > 0 && prop.x > bird.x - 40 && prop.x < bird.x + autoRadius &&
+        Math.abs(prop.y - bird.y) < autoBand;
+      if (close || swept) {
+        prop.smashed = true;
+        prop.flash = 1;
+        const type = prop.kind === 'golden' ? 'goldencorn' : prop.kind;
+        events.pickups.push({ type, x: prop.x, y: prop.y, swept: Boolean(swept && !close) });
+        if (swept && !close) events.feastSweeps.push({ x: prop.x, y: prop.y });
       }
-      continue;
-    }
-
-    if (!form.threat) continue;
-    const ahead = item.x - bird.x;
-    if (smashWindow > 0 && ahead > -50 && ahead < smashWindow && Math.abs(item.y - bird.groundY) < smashBand) {
-      item.smashed = true;
-      item.spent = true;
-      events.smashes.push({ type: item.type, item });
-      continue;
-    }
-
-    let hits = false;
-    if (item.type === 'steam') {
-      hits = item.live && Math.abs(item.x - bird.x) < 40 && bird.groundY > item.y - 272 && bird.groundY < item.y + 18;
-    } else if (item.type === 'oven') {
-      hits = Math.abs(item.x - bird.x) < 66 && Math.abs(item.y - bird.groundY) < 70;
-    } else {
-      hits = Math.abs(item.x - bird.x) < form.radius + 22 && Math.abs(item.y - bird.groundY) < form.radius + 20;
-    }
-    if (hits) {
-      item.struck = true;
-      item.spent = true;
-      if (!safe) events.hits.push({ type: item.type, item });
-      continue;
-    }
-
-    if (!item.near && ahead < -58 && ahead > -140 && !safe && Math.abs(item.y - bird.groundY) < SPECS.nearRadius) {
-      item.near = true;
-      item.spent = true;
-      events.near.push({ type: item.type, item });
+    } else if (HAZARDS.has(prop.kind)) {
+      if (!prop.nearSeen && prop.x < bird.x + SPECS.nearRadius && prop.x > bird.x && Math.abs(prop.y - bird.y) < 150) {
+        prop.nearSeen = true;
+        events.near.push({ x: prop.x, y: prop.y, type: prop.kind });
+      }
+      const armed = prop.kind !== 'oven' && prop.kind !== 'steam' ? true : prop.lit;
+      if (armed && collides(prop, bird)) {
+        if (smashable(run) || bird.guard > 0 || bird.grace > 0) {
+          prop.smashed = true;
+          prop.flash = 1;
+          events.smashes.push({ x: prop.x, y: prop.y, type: prop.kind });
+        } else {
+          events.hits.push({ x: prop.x, y: prop.y, type: prop.kind });
+          prop.nearSeen = true;
+        }
+      }
     }
   }
 }
 
 export function propSnapshot(props) {
-  return props.items.map((item) => ({
-    type: item.type,
-    x: Math.round(item.x),
-    y: Math.round(item.y),
-    active: item.type === 'steam' ? item.live : !item.spent,
-    hit: item.struck,
-    spent: item.spent,
-    smashed: item.smashed
-  }));
+  return {
+    total: props.length,
+    live: props.filter((prop) => !prop.smashed).length,
+    kinds: props.reduce((counts, prop) => {
+      if (!prop.smashed) counts[prop.kind] = (counts[prop.kind] || 0) + 1;
+      return counts;
+    }, {})
+  };
+}
+
+function rounded(ctx, x, y, width, height, radius) {
+  ctx.beginPath();
+  ctx.roundRect(x, y, width, height, radius);
+}
+
+function drawCorn(ctx, prop, time) {
+  const bob = Math.sin(time * 3 + prop.glow) * 4;
+  ctx.save();
+  ctx.translate(prop.x, prop.y + bob);
+  ctx.rotate(Math.sin(time * 1.6 + prop.glow) * 0.08);
+  ctx.shadowBlur = prop.kind === 'golden' ? 18 : 8;
+  ctx.shadowColor = prop.kind === 'golden' ? HUES.goldLight : HUES.gold;
+  ctx.fillStyle = prop.kind === 'golden' ? HUES.goldLight : HUES.wheat;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 12, 22, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = prop.kind === 'golden' ? HUES.pumpkin : HUES.leafDeep;
+  for (let row = -2; row <= 2; row += 1) {
+    for (let col = -1; col <= 1; col += 1) {
+      ctx.beginPath();
+      ctx.ellipse(col * 6 + (row % 2 ? 2 : 0), row * 6, 2.4, 3.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.fillStyle = HUES.moss;
+  ctx.beginPath();
+  ctx.ellipse(-8, -20, 11, 4, -0.6, 0, Math.PI * 2);
+  ctx.ellipse(8, -20, 11, 4, 0.6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawShield(ctx, prop, time) {
+  const bob = Math.sin(time * 2.3 + prop.glow) * 5;
+  ctx.save();
+  ctx.translate(prop.x, prop.y + bob);
+  ctx.shadowBlur = 16;
+  ctx.shadowColor = HUES.shield;
+  ctx.fillStyle = HUES.shield;
+  ctx.beginPath();
+  ctx.moveTo(0, -25);
+  ctx.lineTo(20, -13);
+  ctx.lineTo(17, 14);
+  ctx.lineTo(0, 27);
+  ctx.lineTo(-17, 14);
+  ctx.lineTo(-20, -13);
+  ctx.closePath();
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = HUES.metalDark;
+  ctx.beginPath();
+  ctx.arc(0, 0, 8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawFlask(ctx, prop, time) {
+  const bob = Math.sin(time * 3.4 + prop.glow) * 6;
+  ctx.save();
+  ctx.translate(prop.x, prop.y + bob);
+  ctx.rotate(Math.sin(time * 2 + prop.glow) * 0.12);
+  ctx.shadowBlur = 16;
+  ctx.shadowColor = HUES.cider;
+  ctx.fillStyle = HUES.creamDim;
+  rounded(ctx, -11, -19, 22, 38, 6);
+  ctx.fill();
+  ctx.fillStyle = HUES.cider;
+  rounded(ctx, -9, -3, 18, 20, 4);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = HUES.metalDark;
+  ctx.fillRect(-7, -25, 14, 7);
+  ctx.restore();
+}
+
+function drawPepper(ctx, prop, time) {
+  const bob = Math.sin(time * 4 + prop.glow) * 7;
+  ctx.save();
+  ctx.translate(prop.x, prop.y + bob);
+  ctx.rotate(Math.sin(time * 3 + prop.glow) * 0.2);
+  ctx.shadowBlur = 18;
+  ctx.shadowColor = HUES.pepper;
+  ctx.fillStyle = HUES.pepper;
+  ctx.beginPath();
+  ctx.moveTo(-4, -22);
+  ctx.bezierCurveTo(18, -15, 16, 20, 0, 25);
+  ctx.bezierCurveTo(-16, 20, -18, -15, -4, -22);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = HUES.moss;
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(-4, -22);
+  ctx.lineTo(2, -32);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawHay(ctx, prop) {
+  ctx.save();
+  ctx.translate(prop.x, prop.y);
+  ctx.fillStyle = '#8c6135';
+  rounded(ctx, -prop.w / 2, -prop.h / 2, prop.w, prop.h, 12);
+  ctx.fill();
+  ctx.strokeStyle = HUES.wheat;
+  ctx.lineWidth = 3;
+  for (let index = -3; index <= 3; index += 1) {
+    ctx.beginPath();
+    ctx.moveTo(-prop.w / 2 + 8, index * 12 - 8);
+    ctx.lineTo(prop.w / 2 - 8, index * 12 + 6);
+    ctx.stroke();
+  }
+  ctx.fillStyle = HUES.leafDeep;
+  ctx.fillRect(-prop.w / 2 + 8, -prop.h / 2 - 8, prop.w - 16, 8);
+  ctx.restore();
+}
+
+function drawBarrel(ctx, prop) {
+  ctx.save();
+  ctx.translate(prop.x, prop.y);
+  ctx.fillStyle = '#785032';
+  rounded(ctx, -prop.w / 2, -prop.h / 2, prop.w, prop.h, 14);
+  ctx.fill();
+  ctx.fillStyle = HUES.metalDark;
+  ctx.fillRect(-prop.w / 2, -prop.h / 2 + 16, prop.w, 8);
+  ctx.fillRect(-prop.w / 2, prop.h / 2 - 24, prop.w, 8);
+  ctx.strokeStyle = '#a77545';
+  ctx.lineWidth = 4;
+  for (let index = -1; index <= 1; index += 1) {
+    ctx.beginPath();
+    ctx.moveTo(index * 22, -prop.h / 2 + 12);
+    ctx.lineTo(index * 22, prop.h / 2 - 12);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawKnife(ctx, prop, time) {
+  ctx.save();
+  ctx.translate(prop.x, prop.y);
+  ctx.rotate(Math.sin(time * 1.4 + prop.glow) * 0.12);
+  ctx.fillStyle = HUES.metalDark;
+  rounded(ctx, -12, -prop.h / 2 - 12, 24, 38, 6);
+  ctx.fill();
+  const blade = ctx.createLinearGradient(0, -18, 0, 46);
+  blade.addColorStop(0, '#ffffff');
+  blade.addColorStop(1, HUES.metal);
+  ctx.fillStyle = blade;
+  ctx.beginPath();
+  ctx.moveTo(-13, -12);
+  ctx.lineTo(13, -12);
+  ctx.lineTo(6, prop.h / 2);
+  ctx.lineTo(-6, prop.h / 2);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawPan(ctx, prop, time) {
+  ctx.save();
+  ctx.translate(prop.x, prop.y);
+  ctx.rotate(Math.sin(time * 1.8 + prop.glow) * 0.28);
+  ctx.strokeStyle = HUES.metalDark;
+  ctx.lineWidth = 12;
+  ctx.beginPath();
+  ctx.moveTo(0, -prop.h / 2 - 26);
+  ctx.lineTo(0, -prop.h / 2 + 6);
+  ctx.stroke();
+  ctx.fillStyle = '#2c3540';
+  ctx.beginPath();
+  ctx.ellipse(0, 12, prop.w * 0.42, prop.h * 0.32, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = HUES.metal;
+  ctx.lineWidth = 7;
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawOven(ctx, prop, time) {
+  ctx.save();
+  ctx.translate(prop.x, prop.y);
+  ctx.fillStyle = HUES.oven;
+  rounded(ctx, -prop.w / 2, -prop.h / 2, prop.w, prop.h, 10);
+  ctx.fill();
+  ctx.strokeStyle = HUES.metalDark;
+  ctx.lineWidth = 6;
+  ctx.stroke();
+  ctx.fillStyle = HUES.metalDark;
+  ctx.fillRect(-prop.w / 2 + 12, -prop.h / 2 + 12, prop.w - 24, 10);
+  const glow = prop.lit ? 0.65 + Math.sin(time * 10) * 0.25 : 0.12;
+  ctx.fillStyle = `rgba(255,155,82,${glow})`;
+  rounded(ctx, -prop.w / 2 + 16, -prop.h / 2 + 36, prop.w - 32, prop.h - 64, 8);
+  ctx.fill();
+  ctx.strokeStyle = HUES.gold;
+  ctx.lineWidth = 4;
+  ctx.stroke();
+  ctx.fillStyle = HUES.gold;
+  for (let index = -1; index <= 1; index += 1) {
+    ctx.beginPath();
+    ctx.arc(index * 34, 14, 6 + Math.sin(time * 9 + index) * 2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawSteam(ctx, prop, time) {
+  ctx.save();
+  ctx.translate(prop.x, prop.y);
+  ctx.fillStyle = HUES.metalDark;
+  rounded(ctx, -prop.w / 2, prop.h / 2 - 26, prop.w, 26, 6);
+  ctx.fill();
+  if (prop.lit) {
+    ctx.globalAlpha = 0.25 + easeOut(clamp((prop.phase - 0.56) / 0.44, 0, 1)) * 0.55;
+    ctx.fillStyle = HUES.steam;
+    for (let index = 0; index < 4; index += 1) {
+      const rise = ((time * 1.8 + index * 0.27) % 1) * prop.h;
+      ctx.beginPath();
+      ctx.arc(-24 + index * 18, prop.h / 2 - 30 - rise, 14 + rise * 0.08, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+  ctx.restore();
+}
+
+function drawRoller(ctx, prop, time) {
+  ctx.save();
+  ctx.translate(prop.x, prop.y);
+  ctx.rotate(time * prop.vx * 0.01);
+  ctx.fillStyle = HUES.creamDim;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, prop.w * 0.42, prop.h * 0.42, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = HUES.leafDeep;
+  ctx.lineWidth = 6;
+  ctx.stroke();
+  ctx.fillStyle = HUES.leafDeep;
+  ctx.fillRect(-4, -prop.h * 0.42, 8, prop.h * 0.84);
+  ctx.restore();
+}
+
+export function drawProp(ctx, prop, run) {
+  if (prop.smashed && prop.age > 1.2) return;
+  const time = run?.clock || prop.age;
+  ctx.save();
+  ctx.globalAlpha = prop.smashed ? Math.max(0, 1 - (prop.age - 0.8) / 0.5) : 1;
+  if (prop.kind === 'corn' || prop.kind === 'golden') drawCorn(ctx, prop, time);
+  else if (prop.kind === 'shield') drawShield(ctx, prop, time);
+  else if (prop.kind === 'flask') drawFlask(ctx, prop, time);
+  else if (prop.kind === 'pepper') drawPepper(ctx, prop, time);
+  else if (prop.kind === 'hay') drawHay(ctx, prop);
+  else if (prop.kind === 'barrel') drawBarrel(ctx, prop);
+  else if (prop.kind === 'knife') drawKnife(ctx, prop, time);
+  else if (prop.kind === 'pan') drawPan(ctx, prop, time);
+  else if (prop.kind === 'oven') drawOven(ctx, prop, time);
+  else if (prop.kind === 'steam') drawSteam(ctx, prop, time);
+  else if (prop.kind === 'roller') drawRoller(ctx, prop, time);
+  if (prop.flash > 0) {
+    ctx.globalAlpha = prop.flash * 0.7;
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(prop.x, prop.y, 26 + prop.flash * 20, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
 }

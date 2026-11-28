@@ -1,210 +1,230 @@
-import { HUES, VIEW } from '../config.js';
-import { circle, ellipse, leaf, panel, roundRect, strokeLine } from './draw-utils.js';
+import { HUES, SCENES, VIEW } from '../config.js';
+import { circle, ellipse, leaf, strokeLine } from './draw-utils.js';
 
-function sky(ctx, scene, clock) {
-  const gradient = ctx.createLinearGradient(0, 0, 0, VIEW.height);
+function skyGradient(ctx, run) {
+  const scene = run.scene || SCENES[0];
+  const gradient = ctx.createLinearGradient(0, 0, 0, VIEW.horizon + 40);
   gradient.addColorStop(0, scene.skyTop);
   gradient.addColorStop(0.62, scene.skyBottom);
-  gradient.addColorStop(1, '#2a1820');
+  gradient.addColorStop(1, '#7a4238');
   ctx.fillStyle = gradient;
-  ctx.fillRect(-400, 0, 2200, VIEW.height);
-  const glow = ctx.createRadialGradient(940, 170, 20, 940, 170, 280);
-  glow.addColorStop(0, 'rgba(255,216,150,0.4)');
-  glow.addColorStop(1, 'rgba(255,216,150,0)');
-  ctx.fillStyle = glow;
-  ctx.fillRect(600, 0, 700, 480);
-  circle(ctx, 940, 168, 58 + Math.sin(clock * 0.8) * 2, 'rgba(255,232,178,0.16)');
-  circle(ctx, 940, 168, 38, HUES.goldLight);
+  ctx.fillRect(0, 0, VIEW.width, VIEW.horizon + 40);
 }
 
-function tree(ctx, x, base, scale, tone) {
+function moon(ctx, run, clock) {
+  const x = 1050 - run.sceneIndex * 34;
+  const y = 108 + Math.sin(clock * 0.7) * 4;
+  const glow = ctx.createRadialGradient(x, y, 4, x, y, 86);
+  glow.addColorStop(0, 'rgba(255,224,154,.42)');
+  glow.addColorStop(1, 'rgba(255,224,154,0)');
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(x, y, 86, 0, Math.PI * 2);
+  ctx.fill();
+  circle(ctx, x, y, 34, '#ffe9b0');
+  circle(ctx, x + 12, y - 6, 31, run.scene.skyTop);
+}
+
+function hills(ctx, clock) {
+  ctx.fillStyle = '#5d3540';
+  ctx.beginPath();
+  ctx.moveTo(0, VIEW.horizon - 40);
+  for (let x = 0; x <= VIEW.width; x += 40) {
+    ctx.lineTo(x, VIEW.horizon - 42 - Math.sin(x * 0.006 + clock * 0.08) * 28);
+  }
+  ctx.lineTo(VIEW.width, VIEW.horizon + 60);
+  ctx.lineTo(0, VIEW.horizon + 60);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#4a2f35';
+  ctx.beginPath();
+  ctx.moveTo(0, VIEW.horizon - 8);
+  for (let x = 0; x <= VIEW.width; x += 32) {
+    ctx.lineTo(x, VIEW.horizon - 6 - Math.cos(x * 0.009 - clock * 0.06) * 20);
+  }
+  ctx.lineTo(VIEW.width, VIEW.horizon + 70);
+  ctx.lineTo(0, VIEW.horizon + 70);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function tree(ctx, x, base, scale, clock, phase) {
   ctx.save();
   ctx.translate(x, base);
   ctx.scale(scale, scale);
-  roundRect(ctx, -12, -104, 24, 116, 8);
-  ctx.fillStyle = '#5b3a2c';
-  ctx.fill();
-  circle(ctx, -32, -128, 46, tone);
-  circle(ctx, 30, -136, 52, tone);
-  circle(ctx, 0, -168, 54, tone);
-  circle(ctx, -12, -142, 38, 'rgba(255,210,140,0.14)');
-  ctx.restore();
-}
-
-function farmyard(ctx, run, clock) {
-  const shift = (run.distance * 16) % 320;
-  ctx.save();
-  ctx.translate(-shift, 0);
-  for (let i = -1; i < 8; i += 1) {
-    tree(ctx, i * 320 + 80, 610, 1.02, i % 2 ? '#713c31' : '#8d4a32');
-  }
-  ctx.restore();
-  ctx.fillStyle = 'rgba(27,16,24,0.42)';
+  ctx.fillStyle = '#4a322b';
+  ctx.fillRect(-10, -118, 20, 120);
+  ctx.strokeStyle = '#4a322b';
+  ctx.lineWidth = 9;
   ctx.beginPath();
-  ctx.moveTo(-400, 610);
-  ctx.lineTo(120, 480 + Math.sin(clock * 0.3) * 2);
-  ctx.lineTo(460, 610);
-  ctx.lineTo(680, 450);
-  ctx.lineTo(1020, 610);
-  ctx.lineTo(1360, 500);
-  ctx.lineTo(1800, 610);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = '#4b3029';
-  ctx.fillRect(-400, 498, 2200, 14);
-  ctx.fillStyle = '#7a5238';
-  for (let x = -400; x < 1800; x += 84) ctx.fillRect(x - ((run.distance * 42) % 84), 498, 12, 208);
-  ctx.strokeStyle = 'rgba(255,226,176,0.32)';
-  ctx.lineWidth = 6;
-  ctx.beginPath();
-  ctx.moveTo(-400, 520);
-  ctx.lineTo(1800, 520);
-  ctx.moveTo(-400, 566);
-  ctx.lineTo(1800, 566);
+  ctx.moveTo(0, -92);
+  ctx.lineTo(-38, -142);
+  ctx.moveTo(0, -104);
+  ctx.lineTo(42, -158);
   ctx.stroke();
-  for (let i = 0; i < 22; i += 1) {
-    const x = ((i * 137 + clock * (18 + i % 5) * 3) % 2000) - 400;
-    const y = 120 + ((i * 71) % 390) + Math.sin(clock * 1.3 + i) * 12;
-    leaf(ctx, x, y, 8 + (i % 3) * 3, clock * 0.7 + i, i % 2 ? 'rgba(239,162,91,0.5)' : 'rgba(255,214,145,0.35)');
+  const colors = ['#a85a3d', '#c87442', '#e39b52', '#7f4b38'];
+  for (let index = 0; index < 16; index += 1) {
+    const angle = index * 2.399 + phase;
+    const radius = 18 + (index % 5) * 12;
+    const sway = Math.sin(clock * 1.1 + phase + index) * 3;
+    leaf(ctx, Math.cos(angle) * radius + sway, -150 + Math.sin(angle) * radius * 0.7,
+      17 + (index % 3) * 4, angle, colors[index % colors.length]);
   }
+  ctx.restore();
 }
 
-function lantern(ctx, x, y, clock, index) {
-  const sway = Math.sin(clock * 1.2 + index) * 6;
-  strokeLine(ctx, x, 0, x + sway, y - 18, 'rgba(30,20,26,0.8)', 3);
-  ctx.save();
-  ctx.translate(x + sway, y);
-  ctx.shadowColor = HUES.gold;
-  ctx.shadowBlur = 26;
-  panel(ctx, -13, -16, 26, 32, HUES.goldLight, '#6e4326', 6);
-  ctx.shadowBlur = 0;
-  ctx.fillStyle = 'rgba(255,255,255,0.65)';
-  ctx.fillRect(-4, -10, 8, 20);
-  ctx.restore();
+function orchard(ctx, run, clock) {
+  if (run.sceneIndex === 2) return;
+  const shift = (run.distance * 0.16) % 240;
+  for (let index = -1; index < 7; index += 1) {
+    const x = index * 240 - shift;
+    tree(ctx, x + 70, VIEW.horizon + 56, 0.86 + (index % 3) * 0.06, clock, index * 0.9);
+  }
 }
 
 function barn(ctx, run, clock) {
-  const shift = (run.distance * 12) % 460;
+  if (run.sceneIndex === 0) return;
+  const x = 748 - ((run.distance * 0.08) % 80);
   ctx.save();
-  ctx.translate(-shift, 0);
-  for (let i = -1; i < 6; i += 1) {
-    const x = i * 460;
-    ctx.fillStyle = '#3a2230';
-    ctx.fillRect(x + 60, 260, 340, 250);
-    ctx.beginPath();
-    ctx.moveTo(x + 40, 264);
-    ctx.lineTo(x + 230, 140);
-    ctx.lineTo(x + 420, 264);
-    ctx.closePath();
-    ctx.fillStyle = '#4e2933';
-    ctx.fill();
-    ctx.fillStyle = '#f3b45f';
-    ctx.fillRect(x + 142, 330, 60, 74);
-    ctx.fillRect(x + 264, 330, 60, 74);
-    ctx.strokeStyle = '#261620';
-    ctx.lineWidth = 7;
-    ctx.beginPath();
-    ctx.moveTo(x + 172, 330);
-    ctx.lineTo(x + 172, 404);
-    ctx.moveTo(x + 294, 330);
-    ctx.lineTo(x + 294, 404);
-    ctx.stroke();
-  }
+  ctx.translate(x, VIEW.horizon + 40);
+  ctx.fillStyle = '#703b36';
+  ctx.beginPath();
+  ctx.moveTo(-130, 0);
+  ctx.lineTo(-130, -150);
+  ctx.lineTo(-95, -205);
+  ctx.lineTo(95, -205);
+  ctx.lineTo(130, -150);
+  ctx.lineTo(130, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#8d4a3e';
+  ctx.fillRect(-96, -182, 192, 14);
+  ctx.strokeStyle = HUES.creamDim;
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.moveTo(-96, -182);
+  ctx.lineTo(96, -22);
+  ctx.moveTo(96, -182);
+  ctx.lineTo(-96, -22);
+  ctx.stroke();
+  ctx.fillStyle = '#291a20';
+  ctx.fillRect(-46, -104, 92, 104);
+  ctx.strokeStyle = HUES.creamDim;
+  ctx.lineWidth = 4;
+  ctx.strokeRect(-46, -104, 92, 104);
+  const lantern = 0.72 + Math.sin(clock * 4) * 0.22;
+  ctx.globalAlpha = lantern;
+  circle(ctx, -72, -120, 10, HUES.goldLight);
+  circle(ctx, 72, -120, 10, HUES.goldLight);
   ctx.restore();
-  ctx.fillStyle = '#392218';
-  ctx.fillRect(-400, 470, 2200, 90);
-  for (let i = 0; i < 5; i += 1) {
-    lantern(ctx, 120 + i * 270, 210 + (i % 2) * 26, clock, i);
-  }
-  ctx.fillStyle = '#6d4931';
-  for (let i = -1; i < 9; i += 1) {
-    const x = i * 190 - ((run.distance * 32) % 190);
-    roundRect(ctx, x, 590, 116, 74, 10);
-    ctx.fill();
-    ctx.strokeStyle = '#8e6341';
-    ctx.lineWidth = 4;
-    ctx.stroke();
-    strokeLine(ctx, x + 16, 606, x + 100, 606, '#a97b4d', 3);
-    strokeLine(ctx, x + 16, 646, x + 100, 646, '#a97b4d', 3);
-  }
 }
 
 function kitchen(ctx, run, clock) {
-  ctx.fillStyle = '#3b2330';
-  ctx.fillRect(-400, 110, 2200, 390);
-  ctx.fillStyle = '#4c2c36';
-  for (let row = 0; row < 3; row += 1) {
-    for (let i = -1; i < 11; i += 1) {
-      const x = i * 180 + (row % 2) * 60;
-      roundRect(ctx, x, 166 + row * 124, 148, 96, 8);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(255,220,170,0.12)';
-      ctx.lineWidth = 3;
-      ctx.stroke();
-      ctx.strokeStyle = '#2b1822';
-      ctx.lineWidth = 5;
-      ctx.beginPath();
-      ctx.moveTo(x + 118, 178 + row * 124);
-      ctx.lineTo(x + 118, 250 + row * 124);
-      ctx.stroke();
+  if (run.sceneIndex !== 2) return;
+  ctx.fillStyle = '#48313a';
+  ctx.fillRect(0, 150, VIEW.width, VIEW.horizon - 150);
+  ctx.fillStyle = 'rgba(255,224,154,.07)';
+  for (let row = 0; row < 5; row += 1) {
+    for (let col = 0; col < 10; col += 1) {
+      const x = col * 132 + (row % 2 ? 66 : 0);
+      ctx.fillRect(x + 3, 172 + row * 62, 122, 52);
     }
   }
-  const shift = (run.distance * 22) % 260;
-  ctx.save();
-  ctx.translate(-shift, 0);
-  for (let i = -1; i < 9; i += 1) {
-    const x = i * 260;
-    circle(ctx, x + 70, 128, 18, '#caa48b', '#79584e', 3);
-    circle(ctx, x + 150, 128, 22, '#e3bc82', '#79584e', 3);
-    strokeLine(ctx, x + 70, 110, x + 70, 80, '#caa48b', 5);
-    strokeLine(ctx, x + 150, 108, x + 150, 80, '#e3bc82', 5);
+  ctx.fillStyle = '#2f2028';
+  ctx.fillRect(0, 142, VIEW.width, 12);
+  for (let index = 0; index < 11; index += 1) {
+    const x = 70 + index * 116;
+    strokeLine(ctx, x, 154, x, 190 + Math.sin(clock * 1.4 + index) * 4, HUES.metalDark, 4);
+    if (index % 2 === 0) ellipse(ctx, x, 200, 15, 20, HUES.metal, HUES.metalDark, 3);
+    else circle(ctx, x, 200, 12, HUES.metalDark);
   }
-  ctx.restore();
-  for (let i = 0; i < 4; i += 1) {
-    const x = 140 + i * 330;
-    const sway = Math.sin(clock * 0.9 + i) * 5;
-    strokeLine(ctx, x, 70, x + sway, 190, '#9aa4a8', 5);
-    ellipse(ctx, x + sway, 206, 34, 13, '#9aa4a8', '#5e686d', 3);
-  }
-  for (let i = 0; i < 6; i += 1) {
-    const x = 90 + i * 230;
-    const drift = Math.sin(clock * 0.6 + i * 1.7) * 12;
-    ctx.strokeStyle = `rgba(207,225,220,${0.06 + (i % 3) * 0.02})`;
-    ctx.lineWidth = 15;
-    ctx.beginPath();
-    ctx.moveTo(x + drift, 480);
-    ctx.quadraticCurveTo(x - drift + 26, 400, x + drift, 320);
-    ctx.stroke();
-  }
+  ctx.fillStyle = '#65443d';
+  ctx.fillRect(0, VIEW.horizon - 30, VIEW.width, 30);
+  ctx.fillStyle = HUES.gold;
+  ctx.globalAlpha = 0.5 + Math.sin(clock * 3) * 0.18;
+  ctx.fillRect(0, VIEW.horizon - 32, VIEW.width, 3);
+  ctx.globalAlpha = 1;
 }
 
 function floor(ctx, run, clock) {
   const gradient = ctx.createLinearGradient(0, VIEW.horizon, 0, VIEW.height);
   gradient.addColorStop(0, run.scene.ground);
-  gradient.addColorStop(1, '#24151e');
+  gradient.addColorStop(1, '#39251f');
   ctx.fillStyle = gradient;
-  ctx.fillRect(-400, VIEW.horizon, 2200, VIEW.height - VIEW.horizon);
-  ctx.fillStyle = 'rgba(255,222,170,0.09)';
-  ctx.fillRect(-400, VIEW.horizon, 2200, 5);
-  const shift = (run.distance * 58) % 120;
+  ctx.fillRect(0, VIEW.horizon, VIEW.width, VIEW.height - VIEW.horizon);
   ctx.save();
-  ctx.translate(-shift, 0);
-  for (let i = -4; i < 18; i += 1) {
-    const x = i * 120;
-    ctx.fillStyle = i % 2 ? 'rgba(255,225,180,0.045)' : 'rgba(0,0,0,0.06)';
-    ctx.fillRect(x, VIEW.horizon + 18, 60, VIEW.height - VIEW.horizon);
+  ctx.strokeStyle = 'rgba(255,224,154,.08)';
+  ctx.lineWidth = 2;
+  const shift = (run.distance * 0.35) % 120;
+  for (let index = -1; index < 14; index += 1) {
+    const x = index * 120 - shift;
+    ctx.beginPath();
+    ctx.moveTo(x, VIEW.horizon);
+    ctx.lineTo(x - 60, VIEW.height);
+    ctx.stroke();
+  }
+  for (let y = VIEW.horizon + 44; y < VIEW.height; y += 62) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(VIEW.width, y);
+    ctx.stroke();
   }
   ctx.restore();
-  for (let i = 0; i < 8; i += 1) {
-    const x = ((i * 210 + clock * 40) % 2200) - 400;
-    ellipse(ctx, x, 714 + Math.sin(clock + i) * 4, 32, 8, 'rgba(20,13,20,0.22)');
+}
+
+function bunting(ctx, clock) {
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255,224,154,.5)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, 44);
+  ctx.quadraticCurveTo(VIEW.width / 2, 118 + Math.sin(clock * 0.8) * 5, VIEW.width, 44);
+  ctx.stroke();
+  const colors = [HUES.gold, HUES.berry, HUES.moss, HUES.cream];
+  for (let index = 0; index < 18; index += 1) {
+    const t = (index + 0.5) / 18;
+    const x = t * VIEW.width;
+    const y = 44 + Math.sin(Math.PI * t) * (74 + Math.sin(clock * 0.8) * 5);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(Math.sin(clock * 2 + index) * 0.1);
+    ctx.beginPath();
+    ctx.moveTo(-11, 0);
+    ctx.lineTo(11, 0);
+    ctx.lineTo(0, 24);
+    ctx.closePath();
+    ctx.fillStyle = colors[index % colors.length];
+    ctx.fill();
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+function lanterns(ctx, clock) {
+  for (let index = 0; index < 5; index += 1) {
+    const x = 152 + index * 246;
+    const y = 92 + Math.sin(clock * 1.1 + index) * 5;
+    strokeLine(ctx, x, 0, x, y - 14, 'rgba(255,224,154,.32)', 2);
+    const glow = ctx.createRadialGradient(x, y, 2, x, y, 44);
+    glow.addColorStop(0, 'rgba(255,196,107,.34)');
+    glow.addColorStop(1, 'rgba(255,196,107,0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(x - 44, y - 44, 88, 88);
+    ellipse(ctx, x, y, 12, 16, HUES.pumpkin, HUES.goldLight, 2);
+    strokeLine(ctx, x, y - 16, x, y - 22, HUES.moss, 3);
   }
 }
 
 export function drawBackdrop(ctx, run, clock) {
-  sky(ctx, run.scene, clock);
-  if (run.sceneIndex === 0) farmyard(ctx, run, clock);
-  else if (run.sceneIndex === 1) barn(ctx, run, clock);
-  else kitchen(ctx, run, clock);
+  skyGradient(ctx, run);
+  moon(ctx, run, clock);
+  hills(ctx, clock);
+  orchard(ctx, run, clock);
+  barn(ctx, run, clock);
+  kitchen(ctx, run, clock);
   floor(ctx, run, clock);
+  bunting(ctx, clock);
+  lanterns(ctx, clock);
+  ctx.fillStyle = 'rgba(27,16,24,.18)';
+  ctx.fillRect(0, VIEW.horizon - 2, VIEW.width, 4);
 }

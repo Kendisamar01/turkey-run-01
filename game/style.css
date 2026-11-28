@@ -3,17 +3,33 @@
   --night: #1b1018;
   --plum: #43253c;
   --cream: #fff3d6;
+  --gold: #f6bd55;
+  --pumpkin: #e8843c;
 }
 
-html, body {
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
   width: 100%;
   height: 100%;
   margin: 0;
   overflow: hidden;
   overscroll-behavior: none;
-  background: radial-gradient(circle at 50% 38%, var(--plum) 0%, var(--night) 74%);
+  background: radial-gradient(circle at 50% 38%, var(--plum) 0%, var(--night) 76%);
   color: var(--cream);
   font-family: "Trebuchet MS", Verdana, sans-serif;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at 22% 12%, rgba(246,189,85,.1), transparent 32%),
+    radial-gradient(circle at 82% 78%, rgba(232,132,60,.09), transparent 30%);
 }
 
 #stage {
@@ -25,10 +41,12 @@ html, body {
   cursor: pointer;
   touch-action: none;
   user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 #stage:focus-visible {
-  outline: 2px solid #f6bd55;
+  outline: 2px solid var(--gold);
   outline-offset: -2px;
 }
 
