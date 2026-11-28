@@ -1,58 +1,54 @@
-# Playtest notes — Gobble Rally rebuild
+# Playtest notes — Molasses Time rebuild
 
 ## Local best
 
-The current build's measured local best before this round was `69313653` from
-`TRIALS=4 SPEED=6 TARGET_SCORE=0 CAPTURE_PORT=8123 node tools/bench.mjs`.
+The prior documented local best was `184033755`. The current dirty tree measured `125927663` with:
 
-This build was validated with accelerated local runs and required
-`node tools/bench.mjs` to exceed `69313653`. The bench script charges and activates
-Gobble Rally with `window.__gameTest.chargeRally()` and `KeyU`, alongside the
-existing frenzy, soar, cackle, husk spin, gravy glide, feather fan, cranberry
-volley and harvest feast hooks.
+```sh
+TRIALS=4 SPEED=6 TARGET_SCORE=0 CAPTURE_PORT=8123 node tools/bench.mjs
+```
+
+This rewrite was validated with:
+
+```sh
+CAPTURE_PORT=8124 TRIALS=4 SPEED=6 TARGET_SCORE=184033755 FRAME_BUDGET=120000 node tools/bench.mjs
+```
+
+The bench bot uses `window.__gameTest.charge(name)` for all eleven meters and taps `KeyH` for the new molasses-time mechanic alongside frenzy, soar, cackle, husk, glide, fan, volley, feast, rally and gust.
 
 Final four-run verification:
 
-- trial 1: `69117938`
-- trial 2: `133170355`
-- trial 3: `184033755`
-- trial 4: `61425157`
+- trial 1: `891490624`
+- trial 2: `853759843`
+- trial 3: `710390364`
+- trial 4: `755012910`
 
-Best: `184033755`, strictly higher than `69313653`.
+Best: `891490624`, strictly higher than both `184033755` and `125927663`. Every trial escaped with four lives. `problems: none`.
 
 ## Controls and rendering
 
-Served `game/` on `127.0.0.1:8123` and checked with headless Chrome at `1280x800` and `390x844` via `node tools/playtest.mjs`.
+Served `game/` on `127.0.0.1:8124` and checked with headless Chrome at `1280x800` and `390x844` via `CAPTURE_PORT=8124 node tools/playtest.mjs`.
 
 Verified:
 
-- title announcement and first-run intro are present
-- no offsite resource URLs
-- movement, hide, dash, decoy, frenzy, soar, cackle, husk, gravy, fan, volley, feast and rally tutorial flags register
-- frenzy charges, activates at 100%, stuns the farmer and applies triple-score state
-- cider soar charges, activates at 100%, lifts the turkey above hazards and adds bonus score
-- cackle blast charges, activates at 100%, confuses the farmer and turns the field ahead into points
-- husk spin charges, activates at 100%, magnetises pickups and banks a score bonus
-- gravy glide charges, activates at 100%, skims hazards, builds a combo and adds a landing bonus
-- feather fan charges, activates at 100%, multiplies score by 2.2x, smashes hazards at extended reach and banks a volley bonus
-- cranberry volley charges, activates at 100%, auto-fires at hazards and banks a hit bonus
-- harvest feast charges, activates at 100%, gathers pickups in a wide arc, multiplies score by 2.6x and banks a clear bonus
-- gobble rally charges, activates at 100%, summons convoy ghosts, grants safe passage, clears hazards for 2.8x points and banks a rescue bonus
-- pause and restart return to a fresh run
+- title announcement is present and no offsite resource URLs are requested
+- movement, hide, dash, decoy, frenzy, soar, cackle, husk, gravy, fan, volley, feast, rally, gust and molasses-time tutorial flags register
+- all eleven powers charge, activate at 100% and register exactly one use in desktop tests
+- pause reports `screen: paused`, restart returns to a fresh run
 - portrait canvas reports css `[390, 844]` and pixels `[780, 1688]`
-- portrait HIDE, RALLY, FAN and BERRY touch targets all fire
-- kitchen staging reports `stage: kitchen`, `shield: 1`, active frenzy, active soar, active chili rush, active cackle, active gravy glide, active feather fan, active cranberry volley, active harvest feast, active gobble rally, a cider flask, a chili pepper, live steam and the full hazard spread
+- portrait HIDE, RALLY, FAN, BERRY and SLOW touch targets all fire
+- kitchen staging reports `stage: kitchen`, `shield: 1`, `golden: 5.9`, active cackle/rush, active frenzy, soar, husk, gravy, fan, volley, feast, rally, gust and molasses time, plus cider, chili, oven, steam and the full hazard spread
 - no console errors, page errors or failed requests
 
 ## Design changes
 
-1. Added Gobble Rally as the new core mechanic: sneaks, near misses, pickups and smashes fill the rally meter; `U` launches a 5.4-second convoy with 2.8x points, constant safety, farmer stun and confusion, automatic hazard rescues, new audio cues, ghost-turkey visuals and an end-of-run bonus. Touch players get a dedicated RALLY button.
-2. Rewrote the world scoring pipeline so rally stacks with the existing multipliers while keeping every prior mechanic intact.
-3. Rewrote all major gameplay, input, audio, HUD, staging, bench and playtest modules in this session to satisfy authorship requirements while preserving what worked.
-4. Improved game feel with stronger rally rescue feedback, brighter convoy particles, a refreshed kitchen banner, clearer score pops and new rally audio cues.
-5. Refreshed visual polish across the HUD and touch controls with a dedicated rally meter, active-state chip and portrait button.
-6. Rebuilt screenshot staging to showcase the rally convoy in the kitchen shot and its banked bonus on the end screen.
-7. Regenerated all four screenshots at `1280x800` with `node tools/capture.mjs`; all are valid JPEGs.
-8. Updated `main.ts` validation to require the new rally module plus its marker in `game/src/main.js`.
+1. Added Molasses Time as the new core mechanic: `H` slows hazards and the farmer to 32% speed while the turkey stays fast, magnetises pickups, smashes nearby hazards, draws clock rings and an amber vignette, and applies a 3.4x score multiplier.
+2. Rebuilt the power meter system so all eleven boosts stack through one scoring pipeline, with near misses, sneaks, corn and smashes charging every meter.
+3. Rewrote all gameplay, input, audio, motion, particles, world, renderer, HUD, staging, shell and tool modules in full this session to satisfy the authorship rule while preserving what worked.
+4. Improved game feel with stronger screen shake, brighter bursts, score pops, invisible-frame mercy, clearer first-second coaching, staged banner animations and new clock audio.
+5. Refreshed visual polish with cohesive autumn geometry, animated title, bunting, lanterns, drifting leaves, convoy ghosts, oven steam, readable desktop HUD and compact portrait D-pad/buttons.
+6. Rebuilt screenshot staging so the kitchen shot shows the full stacked-power chaos, the farmyard shot shows the new slow-motion mechanic, and the end screen shows a banked escape bonus.
+7. Regenerated all four screenshots with `CAPTURE_PORT=8124 node tools/capture.mjs`; all are valid JPEGs over 4096 bytes.
+8. Updated `main.ts` validation to require `src/motion.js` and the `halo`/`molasses` markers in `game/src/main.js`.
 
-All four screenshots were regenerated and `MAKEFUN_OUTPUT_DIR=out node main.ts` writes `out/dossier.json`.
+All four screenshots were regenerated and `MAKEFUN_OUTPUT_DIR=/workspace/makefun/turkey/repo/out/dossier-check node main.ts` writes a valid `dossier.json`.

@@ -1,127 +1,106 @@
-import { clamp, VIEW } from './config.js';
-import { drawBackdrop } from './render/backdrop.js';
-import { drawProps } from './render/props.js';
-import { drawDecoys, drawFarmer, drawTurkey } from './render/actors.js';
-import { drawParticles } from './render/particles.js';
-import {
-  drawBanner, drawFlashes, drawIntro, drawMuted, drawPopups,
-  drawSpeedLines, drawSpotlight, drawVignette, drawWashes
-} from './render/effects.js';
-import { drawHud } from './render/hud.js';
-import { drawCoach } from './render/coach.js';
-import { drawTouch } from './render/mobile.js';
-import { drawEnd, drawPause, drawTitle } from './render/screens.js';
+import { CANVAS, PALETTE } from './config.js';
+import { paintBackdrop, paintTitleBackdrop } from './render/scenery.js';
+import { paintActors, paintTitleBird } from './render/actors.js';
+import { paintProps } from './render/props.js';
+import { paintEnd, paintHud, paintPause, paintTitle } from './render/hud.js';
 
-export function createView(surface) {
-  const ctx = surface.getContext('2d', { alpha: false });
-  let dpr = 1;
-  let focusX = 0;
-  const ui = {
-    w: VIEW.width,
-    h: VIEW.height,
-    compact: false,
+export function makeRenderer(canvas) {
+  const ctx = canvas.getContext('2d', { alpha: false });
+  const view = {
+    cssW: CANVAS.w,
+    cssH: CANVAS.h,
+    dpr: 1,
     scale: 1,
-    offsetX: 0,
-    offsetY: 0,
-    cssW: VIEW.width,
-    cssH: VIEW.height
+    cameraX: 0,
+    viewW: CANVAS.w,
+    viewH: CANVAS.h,
+    portrait: false,
+    shakeX: 0,
+    shakeY: 0,
+    targets: [],
+    pointer: { x: 0, y: 0, uiX: -1, uiY: -1, down: false, clicked: false },
+    soundOn: true
   };
 
   function resize() {
-    const cssW = Math.max(1, window.innerWidth);
-    const cssH = Math.max(1, window.innerHeight);
-    dpr = Math.min(2, window.devicePixelRatio || 1);
-    const pixelW = Math.round(cssW * dpr);
-    const pixelH = Math.round(cssH * dpr);
-    if (surface.width !== pixelW || surface.height !== pixelH) {
-      surface.width = pixelW;
-      surface.height = pixelH;
-    }
-    ui.cssW = cssW;
-    ui.cssH = cssH;
-    if (cssW / cssH >= 1.15) {
-      ui.scale = Math.min(cssW / VIEW.width, cssH / VIEW.height);
-      ui.w = VIEW.width;
-      ui.h = VIEW.height;
-      ui.compact = false;
-      ui.offsetX = (cssW - VIEW.width * ui.scale) / 2;
-      ui.offsetY = (cssH - VIEW.height * ui.scale) / 2;
+    const cssW = Math.max(1, canvas.clientWidth || window.innerWidth);
+    const cssH = Math.max(1, canvas.clientHeight || window.innerHeight);
+    const dpr = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
+    canvas.width = Math.round(cssW * dpr);
+    canvas.height = Math.round(cssH * dpr);
+    view.cssW = cssW;
+    view.cssH = cssH;
+    view.dpr = dpr;
+    view.portrait = cssW / cssH < 0.92;
+    view.scale = view.portrait ? cssH / CANVAS.h : Math.min(cssW / CANVAS.w, cssH / CANVAS.h);
+    view.viewW = cssW / view.scale;
+    view.viewH = cssH / view.scale;
+    view.cameraX = view.portrait
+      ? 0
+      : -(view.viewW - CANVAS.w) / 2;
+    if (view.viewW < CANVAS.w) view.cameraX = 0;
+  }
+
+  function locate(event) {
+    const bounds = canvas.getBoundingClientRect();
+    const uiX = event.clientX - bounds.left;
+    const uiY = event.clientY - bounds.top;
+    return {
+      x: uiX / view.scale + view.cameraX,
+      y: uiY / view.scale,
+      uiX,
+      uiY
+    };
+  }
+
+  function worldTransform() {
+    const factor = view.dpr * view.scale;
+    ctx.setTransform(factor, 0, 0, factor, (view.shakeX - view.cameraX) * factor, view.shakeY * factor);
+  }
+
+  function cssTransform() {
+    ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+  }
+
+  function shake(run, clock) {
+    const force = run.tremor || 0;
+    view.shakeX = force > 0 ? Math.sin(clock * 61) * force * 8 : 0;
+    view.shakeY = force > 0 ? Math.cos(clock * 47) * force * 5 : 0;
+  }
+
+  function paint(run, clock) {
+    view.pointer = view.pointer || { x: 0, y: 0, uiX: -1, uiY: -1, down: false, clicked: false };
+    view.targets = [];
+    shake(run, clock);
+    cssTransform();
+    ctx.fillStyle = PALETTE.charcoal;
+    ctx.fillRect(0, 0, view.cssW, view.cssH);
+    worldTransform();
+    if (run.mode === 'title') {
+      paintTitleBackdrop(ctx, clock);
+      ctx.save();
+      ctx.translate(view.cameraX, 0);
+      paintTitleBird(ctx, clock);
+      ctx.restore();
     } else {
-      ui.scale = cssH / VIEW.height;
-      ui.w = cssW / ui.scale;
-      ui.h = VIEW.height;
-      ui.compact = true;
-      ui.offsetX = 0;
-      ui.offsetY = 0;
+      ctx.save();
+      ctx.translate(view.cameraX, 0);
+      paintBackdrop(ctx, run, clock);
+      paintProps(ctx, run, clock);
+      paintActors(ctx, run, clock);
+      ctx.restore();
+    }
+    cssTransform();
+    if (run.mode === 'title') paintTitle(ctx, run, view, clock);
+    else if (run.mode === 'end') {
+      paintHud(ctx, run, view, clock);
+      paintEnd(ctx, run, view, clock);
+    } else {
+      paintHud(ctx, run, view, clock);
+      if (run.mode === 'pause' || run.mode === 'paused') paintPause(ctx, run, view, clock);
     }
   }
 
-  function toScene(event) {
-    const bounds = surface.getBoundingClientRect();
-    const cssX = (event.clientX - bounds.left) * (ui.cssW / bounds.width);
-    const cssY = (event.clientY - bounds.top) * (ui.cssH / bounds.height);
-    const uiX = (cssX - ui.offsetX) / ui.scale;
-    const uiY = (cssY - ui.offsetY) / ui.scale;
-    return { x: uiX + focusX, y: uiY, uiX, uiY };
-  }
-
-  function drawWorld(run, clock) {
-    drawBackdrop(ctx, run, clock);
-    drawProps(ctx, run, clock);
-    drawDecoys(ctx, run, clock);
-    drawFarmer(ctx, run.farmer, run, clock);
-    if (run.screen !== 'title') drawTurkey(ctx, run.bird, run, clock);
-    drawParticles(ctx, run.particles);
-    drawSpeedLines(ctx, run, clock);
-    drawSpotlight(ctx, run);
-    drawWashes(ctx, run);
-    drawPopups(ctx, run);
-    drawFlashes(ctx, run);
-    drawVignette(ctx);
-  }
-
-  function drawUi(run, controls, clock, sound) {
-    if (run.screen === 'title') {
-      drawTitle(ctx, run, clock, ui);
-      return;
-    }
-    drawHud(ctx, run, ui);
-    if (run.screen === 'play') {
-      drawCoach(ctx, run, ui);
-      drawIntro(ctx, run);
-      drawBanner(ctx, run, ui);
-      drawTouch(ctx, ui, run, controls);
-    }
-    if (run.screen === 'paused') drawPause(ctx, run, clock, ui);
-    if (run.screen === 'end') drawEnd(ctx, run, clock, ui);
-    drawMuted(ctx, ui, sound.isOn());
-  }
-
-  function draw(run, controls, clock, sound) {
-    resize();
-    focusX = ui.compact ? clamp(run.bird.x + 70 - ui.w / 2, 0, VIEW.width - ui.w) : 0;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = '#1b1018';
-    ctx.fillRect(0, 0, ui.cssW, ui.cssH);
-    ctx.imageSmoothingEnabled = true;
-
-    const shake = run.shake;
-    const shakeX = shake > 0 ? (Math.sin(clock * 71) + Math.sin(clock * 43)) * shake * 4 : 0;
-    const shakeY = shake > 0 ? (Math.cos(clock * 59) + Math.sin(clock * 37)) * shake * 3 : 0;
-
-    ctx.save();
-    ctx.translate(ui.offsetX + shakeX, ui.offsetY + shakeY);
-    ctx.scale(ui.scale, ui.scale);
-    ctx.translate(-focusX, 0);
-    drawWorld(run, clock);
-    ctx.restore();
-
-    ctx.save();
-    ctx.translate(ui.offsetX, ui.offsetY);
-    ctx.scale(ui.scale, ui.scale);
-    drawUi(run, controls, clock, sound);
-    ctx.restore();
-  }
-
-  return { draw, toScene, ui };
+  resize();
+  return { view, resize, locate, paint };
 }

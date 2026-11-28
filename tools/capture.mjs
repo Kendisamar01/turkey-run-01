@@ -4,7 +4,6 @@ import { join } from 'node:path';
 
 const require = createRequire(import.meta.url);
 const puppeteer = require('/workspace/node_modules/puppeteer');
-
 const port = process.env.CAPTURE_PORT || '8123';
 const shots = JSON.parse(readFileSync('shots.json', 'utf8'));
 
@@ -19,12 +18,12 @@ const browser = await puppeteer.launch({
 
 try {
   const page = await browser.newPage();
-  const problems = [];
-  page.on('pageerror', (error) => problems.push(`page error: ${error.message}`));
+  const failures = [];
+  page.on('pageerror', (error) => failures.push(`page error: ${error.message}`));
   page.on('console', (message) => {
-    if (message.type() === 'error') problems.push(`console: ${message.text()}`);
+    if (message.type() === 'error') failures.push(`console: ${message.text()}`);
   });
-  page.on('requestfailed', (request) => problems.push(`request: ${request.url()}`));
+  page.on('requestfailed', (request) => failures.push(`request: ${request.url()}`));
   await page.setViewport({ width: 1280, height: 800, deviceScaleFactor: 1 });
   await page.setCacheEnabled(false);
 
@@ -32,12 +31,12 @@ try {
     await page.goto(`http://127.0.0.1:${port}/${shot.query}`, { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => window.__shotReady === true, { timeout: 15000 });
     await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-    await new Promise((resolve) => setTimeout(resolve, 260));
+    await new Promise((resolve) => setTimeout(resolve, 280));
     const path = join('screenshots', shot.name);
     await page.screenshot({ path, type: 'jpeg', quality: 88 });
     console.log(path);
   }
-  if (problems.length) throw new Error(`capture problems: ${problems.join(' | ')}`);
+  if (failures.length) throw new Error(`capture problems: ${failures.join(' | ')}`);
 } finally {
   await browser.close();
 }

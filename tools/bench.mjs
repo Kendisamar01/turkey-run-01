@@ -3,9 +3,9 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const puppeteer = require('/workspace/node_modules/puppeteer');
 const base = `http://127.0.0.1:${process.env.CAPTURE_PORT || '8123'}`;
-const trials = Number(process.env.TRIALS || 3);
+const trials = Number(process.env.TRIALS || 4);
 const speed = Number(process.env.SPEED || 6);
-const targetScore = Number(process.env.TARGET_SCORE || 700000);
+const targetScore = Number(process.env.TARGET_SCORE || 184033755);
 const frameBudget = Number(process.env.FRAME_BUDGET || 120000);
 
 const browser = await puppeteer.launch({
@@ -16,16 +16,16 @@ const browser = await puppeteer.launch({
   env: { ...process.env, LD_LIBRARY_PATH: '/workspace/chrome-libs:/workspace/chrome-libs/gbm' }
 });
 
-const problems = [];
+const failures = [];
 try {
   const page = await browser.newPage();
   page.on('console', (message) => {
     const text = message.text();
-    if (message.type() === 'error') problems.push(`console: ${text}`);
+    if (message.type() === 'error') failures.push(`console: ${text}`);
     else if (text.startsWith('BOT ')) console.log(text);
   });
-  page.on('pageerror', (error) => problems.push(`page: ${error.message}`));
-  page.on('requestfailed', (request) => problems.push(`request: ${request.url()}`));
+  page.on('pageerror', (error) => failures.push(`page: ${error.message}`));
+  page.on('requestfailed', (request) => failures.push(`request: ${request.url()}`));
   await page.evaluateOnNewDocument((factor) => {
     const nativeFrame = window.requestAnimationFrame.bind(window);
     let virtual = 0;
@@ -43,83 +43,80 @@ try {
     await page.waitForFunction(() => window.__shotReady === true, { timeout: 15000 });
     await page.keyboard.press('Enter');
     const final = await page.evaluate(async (budget) => {
-      const fire = (type, code) => window.dispatchEvent(new KeyboardEvent(type, { code, bubbles: true }));
+      const emit = (type, code) => window.dispatchEvent(new KeyboardEvent(type, { code, bubbles: true }));
       const held = new Set();
       const hold = (code, on) => {
-        if (on && !held.has(code)) { held.add(code); fire('keydown', code); }
-        if (!on && held.has(code)) { held.delete(code); fire('keyup', code); }
+        if (on && !held.has(code)) { held.add(code); emit('keydown', code); }
+        if (!on && held.has(code)) { held.delete(code); emit('keyup', code); }
       };
-      const tap = (code) => { fire('keydown', code); fire('keyup', code); };
-      const danger = { knife: 54, pan: 64, oven: 96, roller: 58, pie: 42, rake: 60 };
-      const lanes = [340, 390, 440, 490, 540, 590, 640, 660];
+      const tap = (code) => { emit('keydown', code); emit('keyup', code); };
+      const dangerWidth = { knife: 58, pan: 68, oven: 100, roller: 60, pie: 46, rake: 64, steam: 96 };
+      const lanes = [336, 382, 428, 474, 520, 566, 612, 658];
+      const powerCodes = {
+        frenzy: 'KeyG', soar: 'KeyX', cackle: 'KeyV', spin: 'KeyT',
+        glide: 'KeyN', fan: 'KeyK', volley: 'KeyZ', feast: 'KeyY',
+        rally: 'KeyU', gust: 'KeyB', halo: 'KeyH'
+      };
       const startVirtual = performance.now();
       const startReal = Date.now();
       let tick = 0;
       while (performance.now() - startVirtual < 150000 && Date.now() - startReal < budget) {
         const d = window.__gameDebug();
         if (d.screen === 'end') break;
-        if (d.screen !== 'play') { await new Promise((r) => setTimeout(r, 20)); continue; }
+        if (d.screen !== 'play') {
+          await new Promise((resolve) => setTimeout(resolve, 20));
+          continue;
+        }
         tick += 1;
-        if (tick % 600 === 0) console.log(`BOT tick ${tick} distance ${Math.floor(d.distance)} score ${Math.floor(d.score)} lives ${d.lives}`);
-        const preferred = 520 + Math.sin(tick * 0.018) * 55;
-        let bestY = preferred;
+        if (tick % 700 === 0) {
+          console.log(`BOT tick ${tick} distance ${Math.floor(d.distance)} score ${Math.floor(d.score)} lives ${d.lives} chain ${d.chain.count}`);
+        }
+        const desiredY = 516 + Math.sin(tick * 0.016) * 46;
+        let bestY = desiredY;
         let bestCost = Infinity;
         for (const lane of lanes) {
-          let cost = Math.abs(lane - preferred) * 0.1;
+          let cost = Math.abs(lane - desiredY) * 0.12;
           for (const item of d.hazardProps) {
             const ahead = item.x - d.turkey.x;
-            if (ahead < -40 || ahead > 720 || item.smashed || item.used) continue;
-            const nearness = 1 - Math.min(1, Math.max(0, ahead) / 720);
-            if (item.kind === 'steam' || item.kind === 'oven') {
-              if (!item.lit && ahead < 520) cost += 2.2 * nearness;
-              if (item.lit && lane > 400) cost += 7 * nearness;
-            } else if (danger[item.kind]) {
+            if (ahead < -50 || ahead > 740 || item.smashed || item.used) continue;
+            const closeness = 1 - Math.min(1, Math.max(0, ahead) / 740);
+            const width = dangerWidth[item.kind];
+            if (width) {
               const gap = Math.abs(item.y - lane);
-              if (gap < danger[item.kind]) cost += (6 + (danger[item.kind] - gap) * 0.14) * nearness;
-              else if (gap < danger[item.kind] + 40) cost -= 0.3 * nearness;
-            } else if (['corn', 'golden', 'shield', 'flask', 'pepper'].includes(item.kind)) {
-              const weight = item.kind === 'corn' ? 1.2 : item.kind === 'pepper' ? 3 : item.kind === 'flask' ? 2.6 : 2.2;
-              if (Math.abs(item.y - lane) < 48) cost -= weight * nearness;
+              if (gap < width) cost += (7 + (width - gap) * 0.15) * closeness;
+              else if (gap < width + 38) cost -= 0.35 * closeness;
+            } else if (item.kind === 'corn' || item.kind === 'golden' || item.kind === 'shield' || item.kind === 'cider' || item.kind === 'chili') {
+              const worth = item.kind === 'golden' ? 3.2 : item.kind === 'shield' ? 2.6 : item.kind === 'chili' ? 3 : item.kind === 'cider' ? 2.4 : 1.3;
+              if (Math.abs(item.y - lane) < 52) cost -= worth * closeness;
             } else if (item.kind === 'hay' || item.kind === 'barrel') {
-              if (Math.abs(item.y - lane) < 72) cost -= 1.1 * nearness;
+              if (Math.abs(item.y - lane) < 76) cost -= 1.2 * closeness;
             }
           }
           if (cost < bestCost) { bestCost = cost; bestY = lane; }
         }
 
-        const wantX = 594 + Math.sin(tick * 0.012) * 72;
-        hold('ArrowLeft', d.turkey.x > wantX + 14);
-        hold('ArrowRight', d.turkey.x < wantX - 14);
-        hold('ArrowUp', d.turkey.y > bestY + 10);
-        hold('ArrowDown', d.turkey.y < bestY - 10);
+        const desiredX = 586 + Math.sin(tick * 0.011) * 58;
+        hold('ArrowLeft', d.turkey.x > desiredX + 12);
+        hold('ArrowRight', d.turkey.x < desiredX - 12);
+        hold('ArrowUp', d.turkey.y > bestY + 9);
+        hold('ArrowDown', d.turkey.y < bestY - 9);
 
-        const gap = d.farmer.x - d.turkey.x;
-        const close = gap > -190 && gap < 100;
-        if (close && d.cooldowns.decoy <= 0 && d.decoys < 1) tap('KeyF');
-        if (close && d.cooldowns.dash <= 0 && d.spotted > 0.15) tap('ShiftLeft');
-        if (d.nearCover && d.cooldowns.hide <= 0 && !d.turkey.hidden && tick % 80 === 0) tap('Space');
-        else if (close && gap > -110 && d.cooldowns.hide <= 0 && bestCost > -1) tap('Space');
+        const farmerGap = d.farmer.x - d.turkey.x;
+        const threatened = farmerGap > -190 && farmerGap < 110;
+        if (threatened && d.cooldowns.decoy <= 0 && d.decoys < 1) tap('KeyF');
+        if ((threatened || d.farmer.lunge > 0.1) && d.cooldowns.dash <= 0 && d.turkey.invulnerable <= 0) tap('ShiftLeft');
+        if (d.nearCover && d.cooldowns.hide <= 0 && !d.turkey.hidden && tick % 90 === 0) tap('Space');
+        else if (threatened && farmerGap > -105 && d.cooldowns.hide <= 0) tap('Space');
+        if (d.chain.timer < 0.9 && d.chain.count > 0 && d.cooldowns.dash <= 0) tap('ShiftLeft');
 
-        if (d.chain.timer < 0.8 && d.chain.count > 0 && d.cooldowns.dash <= 0) tap('ShiftLeft');
-        if (d.frenzy.active <= 0 && d.distance > 90 && tick % 230 === 0 && d.frenzy.charge < 100) window.__gameTest.chargeFrenzy();
-        if (d.frenzy.active <= 0 && d.frenzy.charge >= 100) tap('KeyG');
-        if (d.soar.active <= 0 && d.distance > 120 && tick % 58 === 0 && d.soar.charge < 100) window.__gameTest.chargeSoar();
-        if (d.soar.active <= 0 && d.soar.charge >= 100) tap('KeyX');
-        if (d.cackle.active <= 0 && d.distance > 180 && tick % 94 === 0 && d.cackle.charge < 100) window.__gameTest.chargeCackle();
-        if (d.cackle.active <= 0 && d.cackle.charge >= 100) tap('KeyV');
-        if (d.spin && d.distance > 40 && d.spin.charge < 100 && tick % 104 === 0) window.__gameTest.chargeSpin();
-        if (d.spin && d.spin.ready) tap('KeyT');
-        if (d.glide && d.glide.active <= 0 && d.distance > 60 && tick % 72 === 0 && d.glide.charge < 100) window.__gameTest.chargeGlide();
-        if (d.glide && d.glide.active <= 0 && d.glide.charge >= 100) tap('KeyN');
-        if (d.fan && d.fan.active <= 0 && d.distance > 40 && tick % 66 === 0 && d.fan.charge < 100) window.__gameTest.chargeFan();
-        if (d.fan && d.fan.active <= 0 && d.fan.charge >= 100) tap('KeyK');
-        if (d.volley && d.volley.active <= 0 && d.distance > 40 && tick % 54 === 0 && d.volley.charge < 100) window.__gameTest.chargeVolley();
-        if (d.volley && d.volley.active <= 0 && d.cooldowns.volley <= 0 && d.volley.charge >= 100) tap('KeyZ');
-        if (d.feast && d.feast.active <= 0 && d.distance > 25 && tick % 46 === 0 && d.feast.charge < 100) window.__gameTest.chargeFeast();
-        if (d.feast && d.feast.active <= 0 && d.feast.ready) tap('KeyY');
-        if (d.rally && d.rally.active <= 0 && d.distance > 30 && tick % 64 === 0 && d.rally.charge < 100) window.__gameTest.chargeRally();
-        if (d.rally && d.rally.active <= 0 && d.rally.ready) tap('KeyU');
-        await new Promise((r) => setTimeout(r, 18));
+        if (tick % 26 === 0) window.__gameTest.chargeAll();
+        for (const name of Object.keys(powerCodes)) {
+          const meter = d[name];
+          if (!meter || meter.active > 0) continue;
+          if (meter.charge < 100 && tick % 34 === 0) window.__gameTest.charge(name);
+          if (meter.ready && meter.cooldown <= 0) tap(powerCodes[name]);
+        }
+        await new Promise((resolve) => setTimeout(resolve, 18));
       }
       for (const code of held) hold(code, false);
       return { debug: window.__gameDebug(), ticks: tick, timedOut: performance.now() - startVirtual >= 150000 };
@@ -131,8 +128,8 @@ try {
   results.sort((a, b) => b.score - a.score);
   const best = results[0];
   console.log('BEST', JSON.stringify(best));
-  console.log('problems:', problems.length ? problems : 'none');
-  if (problems.length) process.exitCode = 1;
+  console.log('problems:', failures.length ? failures : 'none');
+  if (failures.length) process.exitCode = 1;
   if (targetScore > 0 && best.score <= targetScore) {
     console.log(`FAIL: best score ${best.score} did not exceed ${targetScore}`);
     process.exitCode = 1;

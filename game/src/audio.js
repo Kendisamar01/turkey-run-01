@@ -1,178 +1,136 @@
-const MELODY = [392, 494, 587, 494, 440, 523, 659, 523];
-const BASS_NOTES = [98, 98, 110, 87];
+const SCALE = [220, 261.63, 293.66, 329.63, 392, 440, 523.25, 587.33, 659.25];
 
-export function createSoundscape() {
+export function makeSoundscape() {
   let audio = null;
-  let master = null;
-  let noiseBank = null;
-  let enabled = true;
-  let pulse = 0;
-  let nextPulse = 0;
+  let output = null;
+  let audible = true;
+  let lastBeat = -1;
 
-  const clock = () => (audio ? audio.currentTime : 0);
-
-  const boot = () => {
-    if (audio) return audio;
+  function wake() {
+    if (audio || typeof window === 'undefined') return Boolean(audio);
+    const Engine = window.AudioContext || window.webkitAudioContext;
+    if (!Engine) return false;
     try {
-      const Engine = globalThis.AudioContext || globalThis.webkitAudioContext;
-      if (!Engine) return null;
       audio = new Engine();
-      master = audio.createGain();
-      master.gain.value = enabled ? 0.17 : 0;
-      master.connect(audio.destination);
-      noiseBank = audio.createBuffer(1, audio.sampleRate, audio.sampleRate);
-      const samples = noiseBank.getChannelData(0);
-      for (let index = 0; index < samples.length; index += 1) samples[index] = Math.random() * 2 - 1;
+      output = audio.createGain();
+      output.gain.value = audible ? 0.21 : 0;
+      output.connect(audio.destination);
+      if (audio.state === 'suspended') audio.resume().catch(() => {});
     } catch {
       audio = null;
-      master = null;
+      output = null;
     }
-    return audio;
-  };
+    return Boolean(audio);
+  }
 
-  const tone = (frequency, length, wave, volume, delay = 0, slide = 0) => {
-    if (!audio || !master || volume <= 0) return;
-    const start = clock() + delay;
+  function note(frequency, span, wave, level, finish) {
+    if (!audio || !output || !audible) return;
+    const now = audio.currentTime;
     const oscillator = audio.createOscillator();
-    const gain = audio.createGain();
-    oscillator.type = wave;
-    oscillator.frequency.setValueAtTime(Math.max(30, frequency), start);
-    if (slide) oscillator.frequency.exponentialRampToValueAtTime(Math.max(30, frequency + slide), start + length);
-    gain.gain.setValueAtTime(0.0001, start);
-    gain.gain.linearRampToValueAtTime(volume, start + 0.012);
-    gain.gain.exponentialRampToValueAtTime(0.0001, start + length);
-    oscillator.connect(gain);
-    gain.connect(master);
-    oscillator.start(start);
-    oscillator.stop(start + length + 0.04);
-  };
+    const envelope = audio.createGain();
+    oscillator.type = wave || 'triangle';
+    oscillator.frequency.setValueAtTime(frequency, now);
+    if (finish) oscillator.frequency.exponentialRampToValueAtTime(Math.max(45, finish), now + span);
+    envelope.gain.setValueAtTime(0.0001, now);
+    envelope.gain.exponentialRampToValueAtTime(Math.max(0.001, level), now + 0.014);
+    envelope.gain.exponentialRampToValueAtTime(0.0001, now + span);
+    oscillator.connect(envelope);
+    envelope.connect(output);
+    oscillator.start(now);
+    oscillator.stop(now + span + 0.02);
+  }
 
-  const hiss = (length, volume, delay = 0, cutoff = 1800) => {
-    if (!audio || !master || !noiseBank || volume <= 0) return;
-    const start = clock() + delay;
+  function hiss(span, level, cutoff) {
+    if (!audio || !output || !audible) return;
+    const now = audio.currentTime;
+    const frames = Math.max(1, Math.floor(audio.sampleRate * span));
+    const buffer = audio.createBuffer(1, frames, audio.sampleRate);
+    const samples = buffer.getChannelData(0);
+    for (let i = 0; i < frames; i += 1) samples[i] = (Math.random() * 2 - 1) * (1 - i / frames);
     const source = audio.createBufferSource();
     const filter = audio.createBiquadFilter();
-    const gain = audio.createGain();
-    source.buffer = noiseBank;
-    filter.type = 'bandpass';
-    filter.frequency.value = cutoff;
-    filter.Q.value = 0.8;
-    gain.gain.setValueAtTime(volume, start);
-    gain.gain.exponentialRampToValueAtTime(0.0001, start + length);
+    const envelope = audio.createGain();
+    filter.type = 'lowpass';
+    filter.frequency.value = cutoff || 2100;
+    envelope.gain.setValueAtTime(Math.max(0.001, level), now);
+    envelope.gain.exponentialRampToValueAtTime(0.0001, now + span);
+    source.buffer = buffer;
     source.connect(filter);
-    filter.connect(gain);
-    gain.connect(master);
-    source.start(start);
-    source.stop(start + length + 0.03);
+    filter.connect(envelope);
+    envelope.connect(output);
+    source.start(now);
+    source.stop(now + span);
+  }
+
+  function chord(notes, gap, span, wave, level, slide) {
+    notes.forEach((frequency, index) => {
+      window.setTimeout(() => note(frequency, span, wave, level, slide ? frequency * slide : 0), index * gap);
+    });
+  }
+
+  const basic = {
+    start() { chord([330, 494, 659], 80, 0.22, 'triangle', 0.17, 1.2); },
+    corn() { note(720, 0.09, 'sine', 0.17, 1040); },
+    golden() { chord([784, 1175], 70, 0.19, 'triangle', 0.19, 1.3); },
+    shield() { note(392, 0.2, 'sine', 0.2, 610); },
+    cider() { note(494, 0.16, 'sine', 0.18, 760); },
+    pepper() { hiss(0.16, 0.16, 2700); note(230, 0.2, 'sawtooth', 0.12, 360); },
+    hide() { note(210, 0.18, 'sine', 0.16, 150); },
+    dash() { hiss(0.12, 0.14, 3400); note(620, 0.1, 'triangle', 0.12, 910); },
+    lure() { chord([540, 400], 75, 0.13, 'square', 0.1, 0.72); },
+    hit() { hiss(0.3, 0.3, 950); note(180, 0.28, 'sawtooth', 0.17, 72); },
+    smash() { hiss(0.17, 0.2, 2800); note(340, 0.12, 'square', 0.11, 170); },
+    near() { note(900, 0.08, 'sine', 0.1, 1220); },
+    stage() { chord([294, 440, 587], 95, 0.25, 'triangle', 0.15, 1.25); },
+    win() { chord([392, 494, 587, 784, 988], 125, 0.32, 'triangle', 0.18, 1.15); },
+    lose() { chord([392, 330, 262, 196], 145, 0.28, 'sawtooth', 0.12, 0.72); },
+    halo() { chord([880, 660, 494, 330], 115, 0.42, 'sine', 0.19, 0.55); hiss(0.38, 0.09, 1400); }
   };
 
-  const arpeggio = (notes, length, volume, wave, gap) => {
-    notes.forEach((frequency, index) => tone(frequency, length, wave, volume, index * gap));
+  const powerNotes = {
+    frenzy: [330, 440, 554, 659],
+    soar: [392, 523, 659, 880],
+    cackle: [660, 494, 784, 523],
+    spin: [294, 392, 494, 587],
+    glide: [349, 466, 587, 698],
+    fan: [440, 554, 659, 880],
+    volley: [587, 494, 659, 784],
+    feast: [262, 330, 392, 523],
+    rally: [220, 330, 440, 660],
+    gust: [392, 587, 784, 988]
   };
 
-  const cues = {
-    menu: () => tone(440, 0.12, 'triangle', 0.06, 0, 80),
-    start: () => arpeggio([392, 523, 659], 0.18, 0.075, 'triangle', 0.07),
-    hide: () => hiss(0.22, 0.07, 0, 700),
-    sneak: () => arpeggio([660, 880], 0.11, 0.04, 'sine', 0.05),
-    dash: () => tone(620, 0.16, 'sawtooth', 0.07, 0, 420),
-    lure: () => arpeggio([330, 247], 0.14, 0.07, 'square', 0.08),
-    corn: () => tone(880, 0.1, 'sine', 0.055, 0, 180),
-    golden: () => arpeggio([784, 988, 1318], 0.12, 0.06, 'sine', 0.045),
-    shield: () => arpeggio([392, 588], 0.22, 0.06, 'triangle', 0.06),
-    flask: () => arpeggio([523, 659, 784], 0.12, 0.05, 'sine', 0.035),
-    pepper: () => arpeggio([220, 330, 440], 0.13, 0.075, 'sawtooth', 0.035),
-    smash: () => {
-      hiss(0.16, 0.1, 0, 2600);
-      tone(180, 0.12, 'square', 0.05, 0, -60);
-    },
-    near: () => tone(1046, 0.08, 'sine', 0.04, 0, 120),
-    frenzy: () => arpeggio([523, 659, 784, 1046], 0.22, 0.085, 'square', 0.045),
-    soar: () => arpeggio([440, 660, 880, 1174], 0.24, 0.07, 'sine', 0.05),
-    cackle: () => arpeggio([700, 620, 760, 580, 840], 0.11, 0.07, 'square', 0.038),
-    husk: () => arpeggio([294, 392, 494, 588], 0.2, 0.08, 'triangle', 0.05),
-    huskEnd: () => arpeggio([880, 784, 659], 0.16, 0.06, 'triangle', 0.05),
-    gravy: () => arpeggio([247, 311, 392, 494], 0.24, 0.075, 'triangle', 0.05),
-    gravyEnd: () => arpeggio([784, 659, 523], 0.16, 0.055, 'triangle', 0.06),
-    fan: () => arpeggio([659, 784, 988, 1318], 0.18, 0.075, 'sine', 0.04),
-    fanHit: () => tone(1320, 0.09, 'sine', 0.055, 0, 220),
-    fanEnd: () => arpeggio([988, 784], 0.17, 0.05, 'sine', 0.07),
-    volley: () => arpeggio([262, 330, 392, 523], 0.2, 0.09, 'sawtooth', 0.04),
-    volleyShot: () => tone(720, 0.09, 'triangle', 0.045, 0, -240),
-    volleyHit: () => {
-      hiss(0.14, 0.09, 0, 3200);
-      tone(990, 0.1, 'sine', 0.05, 0, 260);
-    },
-    volleyEnd: () => arpeggio([784, 659, 523, 392], 0.16, 0.06, 'triangle', 0.055),
-    feast: () => {
-      arpeggio([330, 440, 554, 659, 880], 0.26, 0.09, 'triangle', 0.055);
-      hiss(0.3, 0.05, 0.08, 900);
-    },
-    feastPick: () => arpeggio([880, 1109], 0.09, 0.055, 'sine', 0.035),
-    feastEnd: () => arpeggio([880, 659, 523], 0.22, 0.065, 'triangle', 0.07),
-    rally: () => {
-      arpeggio([392, 523, 659, 784, 1046], 0.24, 0.09, 'triangle', 0.055);
-      hiss(0.34, 0.045, 0.1, 2600);
-    },
-    rallyHit: () => {
-      tone(1174, 0.09, 'sine', 0.06, 0, 180);
-      hiss(0.1, 0.055, 0, 3600);
-    },
-    rallyEnd: () => arpeggio([1046, 880, 784, 659], 0.2, 0.07, 'triangle', 0.06),
-    spot: () => tone(330, 0.18, 'square', 0.06, 0, 90),
-    corner: () => arpeggio([220, 196], 0.2, 0.075, 'square', 0.08),
-    heartbeat: () => tone(110, 0.12, 'sine', 0.06, 0, -20),
-    guard: () => arpeggio([880, 1174], 0.16, 0.07, 'triangle', 0.04),
-    hit: () => {
-      hiss(0.3, 0.13, 0, 900);
-      tone(160, 0.24, 'sawtooth', 0.08, 0, -80);
-    },
-    stage: () => arpeggio([392, 494, 587], 0.24, 0.07, 'triangle', 0.08),
-    escape: () => arpeggio([523, 659, 784, 1046, 1318], 0.3, 0.09, 'triangle', 0.09),
-    caught: () => arpeggio([392, 294, 220], 0.26, 0.08, 'sawtooth', 0.1),
-    meter: () => arpeggio([1046, 1318], 0.1, 0.045, 'sine', 0.03)
-  };
+  for (const name of Object.keys(powerNotes)) {
+    basic[name] = () => {
+      chord(powerNotes[name], 68, 0.19, 'triangle', 0.15, 1.22);
+      if (name === 'gust' || name === 'cackle' || name === 'spin') hiss(0.22, 0.1, 3100);
+    };
+  }
 
   return {
-    wake() {
-      boot();
-      if (audio && audio.state === 'suspended') audio.resume().catch(() => {});
-    },
+    wake,
     cue(name) {
-      if (!enabled || !cues[name]) return;
-      boot();
-      if (audio) cues[name]();
-    },
-    update(run) {
-      if (!enabled || !audio || run.screen !== 'play') {
-        nextPulse = 0;
-        return;
-      }
-      const wall = performance.now() / 1000;
-      if (!nextPulse) nextPulse = wall;
-      const interval = Math.max(0.14, 0.235 - run.sceneIndex * 0.016 - Math.min(1, run.spotted) * 0.032);
-      let safety = 0;
-      while (wall >= nextPulse && safety < 4) {
-        const melody = MELODY[(pulse * 3 + run.sceneIndex) % MELODY.length];
-        tone(melody, 0.13, run.sceneIndex === 2 ? 'square' : 'triangle', 0.026);
-        if (pulse % 4 === 0) tone(BASS_NOTES[Math.floor(pulse / 4) % BASS_NOTES.length], 0.3, 'sine', 0.035);
-        if (pulse % 2 === 0) hiss(0.045, 0.018, 0, 5200);
-        const celebratory = run.frenzy.active > 0 || run.cackle.active > 0 || run.glide.active > 0 ||
-          run.fan.active > 0 || run.volley.active > 0 || run.feast.active > 0 || run.rally.active > 0;
-        if (celebratory) tone(melody * 2, 0.08, 'square', 0.014, 0.06);
-        pulse += 1;
-        nextPulse += interval;
-        safety += 1;
-      }
+      if (!audible) return;
+      wake();
+      const play = basic[name];
+      if (play) play();
     },
     toggle() {
-      enabled = !enabled;
-      boot();
-      if (master) master.gain.value = enabled ? 0.17 : 0;
-      return enabled;
+      audible = !audible;
+      if (output) output.gain.value = audible ? 0.21 : 0;
+      return audible;
     },
     isOn() {
-      return enabled;
+      return audible;
+    },
+    update(run) {
+      if (!audio || !audible || run.mode !== 'play') return;
+      const beat = Math.floor(run.elapsed * 2.15);
+      if (beat === lastBeat) return;
+      lastBeat = beat;
+      const noteValue = SCALE[(beat * 3 + run.actIndex) % SCALE.length];
+      note(noteValue, 0.17, 'triangle', 0.042, noteValue);
+      if (beat % 4 === 0) note(noteValue / 2, 0.34, 'sine', 0.038, noteValue / 2);
     }
   };
 }

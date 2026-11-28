@@ -11,38 +11,19 @@ const shippedSources = [
   'src/main.js',
   'src/config.js',
   'src/random.js',
-  'src/tween.js',
+  'src/motion.js',
   'src/input.js',
   'src/audio.js',
   'src/particles.js',
-  'src/frenzy.js',
-  'src/soar.js',
-  'src/rush.js',
-  'src/cackle.js',
-  'src/husk-spin.js',
-  'src/gravy-glide.js',
-  'src/feather-fan.js',
-  'src/cranberry-volley.js',
-  'src/harvest-feast.js',
-  'src/gobble-rally.js',
-  'src/turkey-motion.js',
-  'src/farmer-ai.js',
-  'src/hazards.js',
+  'src/powers.js',
   'src/world.js',
   'src/shot-staging.js',
-  'src/staged-props.js',
   'src/renderer.js',
-  'src/render/draw-utils.js',
-  'src/render/backdrop.js',
+  'src/render/draw.js',
+  'src/render/scenery.js',
   'src/render/actors.js',
   'src/render/props.js',
-  'src/render/particles.js',
-  'src/render/effects.js',
-  'src/render/autumn-flair.js',
-  'src/render/coach.js',
-  'src/render/hud.js',
-  'src/render/mobile.js',
-  'src/render/screens.js'
+  'src/render/hud.js'
 ];
 const shippedShots = [
   '01-kitchen-chase.jpg',
@@ -65,7 +46,8 @@ for (const shot of shippedShots) requireFile(join('screenshots', shot), 4096);
 const entry = readFileSync(join(here, 'game', 'src', 'main.js'), 'utf8');
 const requiredMarkers = [
   '__gameDebug', 'decoy', 'chain', 'frenzy', 'soar', 'rush',
-  'cackle', 'husk', 'glide', 'fan', 'volley', 'feast', 'rally', 'autumn'
+  'cackle', 'husk', 'glide', 'fan', 'volley', 'feast', 'rally',
+  'wind', 'autumn', 'halo', 'molasses'
 ];
 for (const marker of requiredMarkers) {
   if (!entry.includes(marker)) throw new Error(`game/src/main.js is missing ${marker}`);

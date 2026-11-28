@@ -1,10 +1,10 @@
 :root {
   color-scheme: dark;
-  --night: #1b1018;
-  --plum: #43253c;
-  --cream: #fff3d6;
-  --gold: #f6bd55;
-  --pumpkin: #e8843c;
+  --ink: #160e14;
+  --plum: #3a2238;
+  --cream: #fff4d8;
+  --gold: #f7c15d;
+  --ember: #ff9d55;
 }
 
 * {
@@ -18,18 +18,18 @@ body {
   margin: 0;
   overflow: hidden;
   overscroll-behavior: none;
-  background: radial-gradient(circle at 50% 38%, var(--plum) 0%, var(--night) 76%);
+  background: radial-gradient(circle at 50% 32%, var(--plum) 0%, var(--ink) 78%);
   color: var(--cream);
   font-family: "Trebuchet MS", Verdana, sans-serif;
 }
 
-body::before {
+body::after {
   content: "";
   position: fixed;
   inset: 0;
   pointer-events: none;
-  background: radial-gradient(circle at 22% 12%, rgba(246,189,85,.1), transparent 32%),
-    radial-gradient(circle at 82% 78%, rgba(232,132,60,.09), transparent 30%);
+  background: radial-gradient(circle at 16% 18%, rgba(247,193,93,.09), transparent 32%),
+    radial-gradient(circle at 86% 82%, rgba(255,157,85,.08), transparent 34%);
 }
 
 #stage {
@@ -47,7 +47,7 @@ body::before {
 
 #stage:focus-visible {
   outline: 2px solid var(--gold);
-  outline-offset: -2px;
+  outline-offset: -3px;
 }
 
 #announcement {
@@ -57,4 +57,10 @@ body::before {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #stage {
+    cursor: default;
+  }
 }

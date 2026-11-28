@@ -1,138 +1,137 @@
 const KEYS = {
-  ArrowLeft: 'left',
-  KeyA: 'left',
-  ArrowRight: 'right',
-  KeyD: 'right',
-  ArrowUp: 'up',
-  KeyW: 'up',
-  ArrowDown: 'down',
-  KeyS: 'down',
-  Space: 'veil',
-  KeyH: 'veil',
-  ShiftLeft: 'burst',
-  ShiftRight: 'burst',
-  KeyF: 'lure',
-  KeyE: 'lure',
+  ArrowUp: 'up', KeyW: 'up',
+  ArrowDown: 'down', KeyS: 'down',
+  ArrowLeft: 'left', KeyA: 'left',
+  ArrowRight: 'right', KeyD: 'right',
+  Space: 'hide',
+  ShiftLeft: 'dash', ShiftRight: 'dash',
+  KeyF: 'lure', KeyE: 'lure',
   KeyG: 'frenzy',
-  KeyQ: 'frenzy',
-  KeyX: 'soar',
-  KeyC: 'soar',
+  KeyX: 'soar', KeyC: 'soar',
   KeyV: 'cackle',
-  KeyB: 'cackle',
-  KeyT: 'husk',
-  KeyJ: 'husk',
+  KeyT: 'spin', KeyJ: 'spin',
   KeyN: 'glide',
-  KeyK: 'fan',
-  KeyL: 'fan',
+  KeyK: 'fan', KeyL: 'fan',
   KeyZ: 'volley',
-  KeyY: 'feast',
-  KeyI: 'feast',
-  KeyU: 'rally',
-  KeyO: 'rally',
-  Enter: 'start',
-  NumpadEnter: 'start',
-  Escape: 'pause',
-  KeyP: 'pause',
+  KeyY: 'feast', KeyI: 'feast',
+  KeyU: 'rally', KeyO: 'rally',
+  KeyB: 'gust',
+  KeyH: 'halo',
+  KeyP: 'pause', Escape: 'pause',
   KeyR: 'restart',
-  KeyM: 'mute'
+  KeyM: 'mute',
+  Enter: 'start'
 };
 
-const HOLDABLE = new Set(['left', 'right', 'up', 'down', 'veil']);
-const SWALLOW = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space']);
+const STICKY = new Set(['up', 'down', 'left', 'right', 'hide']);
+const BLOCKED = new Set(['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
 
-export function createControls(surface, toScene) {
-  const pointer = { x: 0, y: 0, uiX: 0, uiY: 0, down: false, clicked: false, released: false };
-  const downKeys = new Set();
-  const taps = new Set();
+export function makeControls(canvas, locate) {
+  const pressed = new Set();
+  const heldKeys = new Set();
+  const pointer = { x: 0, y: 0, uiX: -1, uiY: -1, down: false, clicked: false };
+  let tapQueued = false;
 
-  const locate = (event) => {
-    const point = toScene(event);
-    pointer.x = point.x;
-    pointer.y = point.y;
-    pointer.uiX = point.uiX;
-    pointer.uiY = point.uiY;
-  };
+  function tap(action) {
+    pressed.add(action);
+  }
 
-  const keyDown = (event) => {
+  function hold(action, on) {
+    if (on) {
+      heldKeys.add(action);
+      pressed.add(action);
+    } else {
+      heldKeys.delete(action);
+    }
+  }
+
+  function keyDown(event) {
     const action = KEYS[event.code];
     if (!action) return;
-    if (SWALLOW.has(event.code)) event.preventDefault();
-    const repeated = downKeys.has(action);
-    downKeys.add(action);
-    if (!repeated || !HOLDABLE.has(action)) taps.add(action);
-  };
+    if (BLOCKED.has(event.code)) event.preventDefault();
+    if (!event.repeat) tap(action);
+    heldKeys.add(action);
+  }
 
-  const keyUp = (event) => {
+  function keyUp(event) {
     const action = KEYS[event.code];
-    if (action) downKeys.delete(action);
-  };
+    if (action) heldKeys.delete(action);
+  }
 
-  const pointerDown = (event) => {
-    locate(event);
+  function pointerDown(event) {
+    const spot = locate(event);
+    pointer.x = spot.x;
+    pointer.y = spot.y;
+    pointer.uiX = spot.uiX;
+    pointer.uiY = spot.uiY;
     pointer.down = true;
     pointer.clicked = true;
-    if (surface.setPointerCapture) surface.setPointerCapture(event.pointerId);
+    tapQueued = true;
+    if (canvas.setPointerCapture && event.pointerId !== undefined) {
+      try {
+        canvas.setPointerCapture(event.pointerId);
+      } catch {
+        pointer.down = false;
+      }
+    }
     event.preventDefault();
-  };
+  }
 
-  const pointerMove = (event) => locate(event);
+  function pointerMove(event) {
+    if (!pointer.down) return;
+    const spot = locate(event);
+    pointer.x = spot.x;
+    pointer.y = spot.y;
+    pointer.uiX = spot.uiX;
+    pointer.uiY = spot.uiY;
+    event.preventDefault();
+  }
 
-  const pointerUp = (event) => {
-    locate(event);
+  function pointerUp(event) {
     pointer.down = false;
-    pointer.released = true;
-  };
+    if (event && event.pointerId !== undefined && canvas.releasePointerCapture) {
+      try {
+        canvas.releasePointerCapture(event.pointerId);
+      } catch {
+        pointer.down = false;
+      }
+    }
+    if (event) event.preventDefault();
+  }
 
-  const loseFocus = () => {
-    downKeys.clear();
-    pointer.down = false;
-  };
-
-  window.addEventListener('keydown', keyDown);
+  window.addEventListener('keydown', keyDown, { passive: false });
   window.addEventListener('keyup', keyUp);
-  window.addEventListener('blur', loseFocus);
-  surface.addEventListener('pointerdown', pointerDown);
-  surface.addEventListener('pointermove', pointerMove);
-  surface.addEventListener('pointerup', pointerUp);
-  surface.addEventListener('pointercancel', pointerUp);
+  canvas.addEventListener('pointerdown', pointerDown, { passive: false });
+  canvas.addEventListener('pointermove', pointerMove, { passive: false });
+  window.addEventListener('pointerup', pointerUp, { passive: false });
+  window.addEventListener('pointercancel', pointerUp, { passive: false });
+  window.addEventListener('blur', () => heldKeys.clear());
 
   return {
     pointer,
-    holdable: HOLDABLE,
-    hold(action, on) {
-      if (on) {
-        if (!downKeys.has(action)) taps.add(action);
-        downKeys.add(action);
-      } else {
-        downKeys.delete(action);
-      }
-    },
-    press(action) {
-      taps.add(action);
-    },
-    isDown(action) {
-      return downKeys.has(action);
-    },
+    sticky: STICKY,
+    tap,
+    hold,
     take(action) {
-      const found = taps.has(action);
-      if (found) taps.delete(action);
-      return found;
+      if (!pressed.has(action)) return false;
+      pressed.delete(action);
+      return true;
     },
-    pending() {
-      return [...taps];
+    takeTap() {
+      if (!tapQueued) return false;
+      tapQueued = false;
+      return true;
     },
-    takeClick() {
-      const found = pointer.clicked;
-      if (found) pointer.clicked = false;
-      return found;
+    held(action) {
+      return heldKeys.has(action);
     },
-    clearHold() {
-      downKeys.clear();
+    queued() {
+      return [...pressed];
     },
-    finish() {
-      taps.clear();
+    flush() {
+      pressed.clear();
+      tapQueued = false;
       pointer.clicked = false;
-      pointer.released = false;
     }
   };
 }
