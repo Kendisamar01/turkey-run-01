@@ -1,101 +1,104 @@
-const KEY_ACTIONS = Object.freeze({
+const COMMANDS = Object.freeze({
   ArrowLeft: 'left', KeyA: 'left',
   ArrowRight: 'right', KeyD: 'right',
   ArrowUp: 'up', KeyW: 'up',
   ArrowDown: 'down', KeyS: 'down',
-  Space: 'hide', KeyH: 'hide',
-  ShiftLeft: 'dash', ShiftRight: 'dash',
-  KeyF: 'decoy', KeyE: 'decoy', KeyQ: 'decoy',
+  Space: 'veil', KeyH: 'veil',
+  ShiftLeft: 'burst', ShiftRight: 'burst',
+  KeyF: 'lure', KeyE: 'lure',
+  KeyG: 'frenzy', KeyQ: 'frenzy',
   Enter: 'confirm', NumpadEnter: 'confirm',
   Escape: 'pause', KeyP: 'pause',
-  KeyR: 'restart', KeyM: 'mute'
+  KeyR: 'again', KeyM: 'mute'
 });
 
-const HELD_ACTIONS = Object.freeze(['left', 'right', 'up', 'down', 'hide']);
+const SUSTAINED = new Set(['left', 'right', 'up', 'down', 'veil']);
 
-export function createInput(canvas, toLogical) {
+export function createControls(surface, toScene) {
   const held = new Set();
-  const pressed = new Set();
+  const tapped = new Set();
   const pointer = { x: 0, y: 0, down: false, clicked: false };
 
-  function remember(event, action) {
-    if (!event.repeat) pressed.add(action);
-    if (HELD_ACTIONS.includes(action)) held.add(action);
+  function remember(action, repeat) {
+    if (!repeat) tapped.add(action);
+    if (SUSTAINED.has(action)) held.add(action);
   }
 
-  function actionFor(event) {
-    return KEY_ACTIONS[event.code || event.key] || null;
+  function commandFor(event) {
+    return COMMANDS[event.code || event.key] || null;
   }
 
-  function onKeyDown(event) {
-    const action = actionFor(event);
+  function keyDown(event) {
+    const action = commandFor(event);
     if (!action) return;
     event.preventDefault();
-    remember(event, action);
+    remember(action, event.repeat);
   }
 
-  function onKeyUp(event) {
-    const action = actionFor(event);
-    if (!action || !HELD_ACTIONS.includes(action)) return;
+  function keyUp(event) {
+    const action = commandFor(event);
+    if (!action || !SUSTAINED.has(action)) return;
     event.preventDefault();
     held.delete(action);
   }
 
-  function updatePointer(event) {
-    const point = toLogical(event);
-    pointer.x = point.x;
-    pointer.y = point.y;
+  function locate(event) {
+    const spot = toScene(event);
+    pointer.x = spot.x;
+    pointer.y = spot.y;
   }
 
-  function onPointerDown(event) {
-    updatePointer(event);
+  function pressedDown(event) {
+    locate(event);
     pointer.down = true;
     pointer.clicked = true;
-    pressed.add('confirm');
-    canvas.setPointerCapture?.(event.pointerId);
+    tapped.add('confirm');
+    if (surface.setPointerCapture) surface.setPointerCapture(event.pointerId);
   }
 
-  function onPointerMove(event) {
-    updatePointer(event);
-  }
-
-  function onPointerUp(event) {
+  function pressedUp(event) {
     pointer.down = false;
-    canvas.releasePointerCapture?.(event.pointerId);
+    if (surface.releasePointerCapture) surface.releasePointerCapture(event.pointerId);
   }
 
-  function onBlur() {
+  function forgotten() {
     held.clear();
-    pressed.clear();
+    tapped.clear();
     pointer.down = false;
     pointer.clicked = false;
   }
 
-  window.addEventListener('keydown', onKeyDown);
-  window.addEventListener('keyup', onKeyUp);
-  window.addEventListener('blur', onBlur);
-  canvas.addEventListener('pointerdown', onPointerDown);
-  canvas.addEventListener('pointermove', onPointerMove);
-  canvas.addEventListener('pointerup', onPointerUp);
-  canvas.addEventListener('pointercancel', onPointerUp);
-  canvas.addEventListener('contextmenu', (event) => event.preventDefault());
+  window.addEventListener('keydown', keyDown);
+  window.addEventListener('keyup', keyUp);
+  window.addEventListener('blur', forgotten);
+  surface.addEventListener('pointerdown', pressedDown);
+  surface.addEventListener('pointermove', locate);
+  surface.addEventListener('pointerup', pressedUp);
+  surface.addEventListener('pointercancel', pressedUp);
+  surface.addEventListener('contextmenu', (event) => event.preventDefault());
 
   return {
     pointer,
-    tap(action) { pressed.add(action); },
-    isHeld(action) { return held.has(action); },
-    consume(action) {
-      if (!pressed.has(action)) return false;
-      pressed.delete(action);
+    press(action) { tapped.add(action); },
+    hold(action, on) {
+      if (!SUSTAINED.has(action)) return;
+      if (on) held.add(action);
+      else held.delete(action);
+    },
+    clearHold() { held.clear(); },
+    isDown(action) { return held.has(action); },
+    take(action) {
+      if (!tapped.has(action)) return false;
+      tapped.delete(action);
       return true;
     },
-    consumeClick() {
+    takeClick() {
       if (!pointer.clicked) return false;
       pointer.clicked = false;
       return true;
     },
-    endFrame() {
-      pressed.clear();
+    finish() {
+      tapped.clear();
       pointer.clicked = false;
     }
   };

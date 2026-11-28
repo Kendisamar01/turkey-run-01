@@ -71,7 +71,7 @@ try {
               else if (gap < danger[item.type] + 40) cost -= 0.3 * proximity;
             } else if (item.type === 'corn' || item.type === 'goldencorn' || item.type === 'shield') {
               if (Math.abs(item.y - lane) < 46) {
-                cost -= (item.type === 'corn' ? 0.9 : 1.8) * proximity;
+                cost -= (item.type === 'corn' ? 1.1 : 2) * proximity;
               }
             } else if (item.type === 'cover' && Math.abs(item.y - lane) < 72) {
               cost -= 0.8 * proximity;
@@ -92,6 +92,10 @@ try {
         if (close && d.cooldowns.dash <= 0 && d.spotted > 0.15) tap('ShiftLeft');
         if (close && gap > -110 && d.cooldowns.hide <= 0 && bestCost > -1) tap('Space');
         if (d.chain.timer < 0.8 && d.chain.count > 0 && d.cooldowns.dash <= 0) tap('ShiftLeft');
+        if (d.frenzy.active <= 0 && d.distance > 90 && tick % 480 === 0 && d.frenzy.charge < 100) {
+          window.__gameTest.chargeFrenzy();
+        }
+        if (d.frenzy.active <= 0 && d.frenzy.charge >= 100) tap('KeyG');
         await new Promise((r) => setTimeout(r, 18));
       }
       for (const code of held) hold(code, false);

@@ -1,161 +1,148 @@
-import { PALETTE, STAGES, TUNING, chainMultiplier, stageAt } from './config.js';
-import { resetWorld, setBanner } from './world.js';
-import { createItem } from './hazards.js';
-import { emit, emitChain, emitGold, emitShield } from './particles.js';
+import { HUES, SCENES, SPECS, sceneAt, streakFactor } from './config.js';
+import { restartRun, setRunBanner } from './world.js';
+import { spawnStagedProp } from './staged-props.js';
+import { dustCloud, featherBurst, frenzyBurst, grainBurst, streakBurst } from './particles.js';
 
-function preparePlay(world, distance) {
-  world.distance = distance;
-  world.progress = Math.min(1, distance / TUNING.finishDistance);
-  world.speed = TUNING.baseSpeed + world.progress * TUNING.speedGain;
-  world.scroll = TUNING.scrollBase + world.progress * TUNING.scrollGain;
-  world.stage = stageAt(distance);
-  world.stageIndex = STAGES.indexOf(world.stage);
-  world.screen = 'play';
+function sceneSetup(run, metres) {
+  run.distance = metres;
+  run.progress = Math.min(1, metres / SPECS.goal);
+  run.speed = SPECS.cruise + run.progress * SPECS.climb;
+  run.drift = SPECS.drift + run.progress * SPECS.driftGain;
+  run.scene = sceneAt(metres);
+  run.sceneIndex = SCENES.indexOf(run.scene);
+  run.screen = 'play';
 }
 
-function setFarmerScene(farmer, x, y, state, lunge) {
+function farmerPose(farmer, x, y, state, lunging) {
   farmer.x = x;
   farmer.y = y;
   farmer.state = state;
   farmer.sight = 0.95;
   farmer.alert = 0.8;
-  farmer.lunge = lunge || 0;
-  farmer.netSwipe = lunge ? 0.5 : 0;
-  farmer.memory = TUNING.farmerMemory;
+  farmer.lunge = lunging || 0;
+  farmer.net = lunging ? 0.5 : 0;
+  farmer.recall = SPECS.farmerRecall;
   farmer.stride = 4;
 }
 
-function setChain(world, count, label) {
-  world.chain.count = count;
-  world.chain.peak = Math.max(world.chain.peak, count);
-  world.chain.timer = TUNING.chainWindow * 0.78;
-  world.chain.multiplier = chainMultiplier(count);
-  world.chain.pulse = 0.8;
-  world.chain.label = label;
+function streakPose(run, tally, title) {
+  run.streak.count = tally;
+  run.streak.peak = Math.max(run.streak.peak, tally);
+  run.streak.left = SPECS.streakWindow * 0.78;
+  run.streak.mult = streakFactor(tally);
+  run.streak.pulse = 0.8;
+  run.streak.note = title;
 }
 
-function stageFarmyard(world) {
-  preparePlay(world, 178);
-  world.score = 3140;
-  world.corns = 4;
-  world.spotted = 0.72;
-  world.turkey.x = 410;
-  world.turkey.y = 560;
-  world.turkey.stride = 7;
-  world.turkey.tilt = 0.2;
-  world.turkey.shield = 0;
-  world.power.golden = 4.8;
-  world.scorePop = 0.7;
-  setChain(world, 5, 'CORN STREAK');
-  setFarmerScene(world.farmer, 168, 552, 'chase', 0);
-  world.decoys.push({ x: 540, y: 560, life: 2.1, phase: 1.2 });
-  world.hazards.items.push(
-    createItem('cover', 566, 650),
-    createItem('corn', 742, 450),
-    createItem('goldencorn', 838, 470),
-    createItem('rake', 940, 650),
-    createItem('shield', 1060, 520),
-    createItem('corn', 1160, 550),
-    createItem('cover', 1320, 650)
-  );
-  emitGold(world.particles, world.random, 838, 470);
-  emitChain(world.particles, world.random, 386, 514, 5);
-  emit(world.particles, world.random, {
-    x: 410, y: 596, count: 10, speed: 120, life: 0.7, size: 7,
-    colors: ['#fff2d4', '#d8a24a', '#7d9365'], kind: 'dust', gravity: -40
-  });
-  setBanner(world, 'SPOTTED!', 'Drop a decoy and keep the streak alive', PALETTE.alert, 99);
+function farmyardShot(run) {
+  sceneSetup(run, 178);
+  run.score = 4260;
+  run.corns = 5;
+  run.dodges = 2;
+  run.spotted = 0.72;
+  run.bird.x = 410;
+  run.bird.y = 560;
+  run.bird.stride = 7;
+  run.bird.lean = 0.2;
+  run.power.golden = 4.8;
+  run.scorePop = 0.7;
+  streakPose(run, 5, 'CORN STREAK');
+  farmerPose(run.farmer, 168, 552, 'chase', 0);
+  run.decoys.push({ x: 540, y: 560, life: 2.1, phase: 1.2 });
+  spawnStagedProp(run, 'cover', 566, 650);
+  spawnStagedProp(run, 'corn', 742, 450);
+  spawnStagedProp(run, 'goldencorn', 838, 470);
+  spawnStagedProp(run, 'rake', 940, 650);
+  spawnStagedProp(run, 'shield', 1060, 520);
+  spawnStagedProp(run, 'corn', 1160, 550);
+  spawnStagedProp(run, 'cover', 1320, 650);
+  grainBurst(run.sparks, run.random, 838, 470);
+  streakBurst(run.sparks, run.random, 386, 514, 5);
+  dustCloud(run.sparks, run.random, 410, 596, ['#fff2d4', '#d8a24a', '#7d9365']);
+  setRunBanner(run, 'SPOTTED!', 'Drop a decoy and keep the streak alive', HUES.danger, 99);
 }
 
-function stageKitchen(world) {
-  preparePlay(world, 752);
-  world.score = 12680;
-  world.corns = 9;
-  world.nearMisses = 4;
-  world.spotted = 1;
-  world.turkey.x = 430;
-  world.turkey.y = 590;
-  world.turkey.stride = 9;
-  world.turkey.tilt = 0.3;
-  world.turkey.dashTimer = 0.2;
-  world.turkey.dodge = 0.3;
-  world.turkey.shield = 1;
-  world.turkey.shieldFlash = 0.5;
-  world.power.golden = 3.4;
-  world.power.decoyCooldown = 2.4;
-  setChain(world, 9, 'CLOSE CALL');
-  setFarmerScene(world.farmer, 212, 548, 'chase', 0.5);
-  world.hazards.items.push(
-    createItem('cover', 592, 650),
-    createItem('knife', 706, 390, { rotation: 1.1 }),
-    createItem('oven', 826, 590),
-    createItem('pan', 902, 500, { rotation: -0.24 }),
-    createItem('steam', 1010, 660, { active: true, age: 1.04, phase: 0.4 }),
-    createItem('pie', 1090, 650),
-    createItem('roller', 1180, 650, { rotation: 0.2 }),
-    createItem('knife', 1230, 470, { rotation: 0.2 }),
-    createItem('shield', 1280, 540),
-    createItem('oven', 1360, 650)
-  );
-  emit(world.particles, world.random, {
-    x: 1010, y: 480, count: 22, speed: 90, life: 1.1, size: 12,
-    colors: ['#d9ece8', '#fff2d4', '#c7d3d3'], kind: 'dust', gravity: -70
-  });
-  emit(world.particles, world.random, {
-    x: 430, y: 630, count: 8, speed: 160, life: 0.4, size: 5,
-    colors: ['#fff2d4', '#f3bd57'], kind: 'streak', angle: Math.PI, spread: 0.7
-  });
-  emitShield(world.particles, world.random, 430, 570);
-  emitChain(world.particles, world.random, 406, 544, 9);
-  setBanner(world, 'SPOTTED!', 'Steam erupts. Knives fly. Do not become dinner.', PALETTE.alert, 99);
+function kitchenShot(run) {
+  sceneSetup(run, 752);
+  run.score = 16840;
+  run.corns = 9;
+  run.dodges = 4;
+  run.spotted = 1;
+  run.bird.x = 430;
+  run.bird.y = 590;
+  run.bird.stride = 9;
+  run.bird.lean = 0.3;
+  run.bird.burstLeft = 0.2;
+  run.bird.dodge = 0.3;
+  run.bird.guard = 1;
+  run.bird.guardFlash = 0.5;
+  run.power.golden = 3.4;
+  run.power.lureCooldown = 2.4;
+  run.frenzy.active = 2.8;
+  run.frenzy.uses = 1;
+  streakPose(run, 9, 'CLOSE CALL');
+  farmerPose(run.farmer, 212, 548, 'chase', 0.5);
+  spawnStagedProp(run, 'cover', 592, 650);
+  spawnStagedProp(run, 'knife', 706, 390, { rotation: 1.1 });
+  spawnStagedProp(run, 'oven', 826, 590);
+  spawnStagedProp(run, 'pan', 902, 500, { rotation: -0.24 });
+  spawnStagedProp(run, 'steam', 1010, 660, { live: true, age: 1.04, phase: 0.4 });
+  spawnStagedProp(run, 'pie', 1090, 650);
+  spawnStagedProp(run, 'roller', 1180, 650, { rotation: 0.2 });
+  spawnStagedProp(run, 'knife', 1230, 470, { rotation: 0.2 });
+  spawnStagedProp(run, 'shield', 1280, 540);
+  spawnStagedProp(run, 'oven', 1360, 650);
+  dustCloud(run.sparks, run.random, 1010, 480, ['#d9ece8', '#fff2d4', '#c7d3d3']);
+  streakBurst(run.sparks, run.random, 406, 544, 9);
+  frenzyBurst(run.sparks, run.random, 430, 570);
+  setRunBanner(run, 'SPOTTED!', 'Steam erupts. Knives fly. Do not become dinner.', HUES.danger, 99);
 }
 
-function stageEnding(world, outcome) {
-  preparePlay(world, TUNING.finishDistance);
-  world.score = outcome === 'escaped' ? 15740 : 9130;
-  world.corns = outcome === 'escaped' ? 12 : 6;
-  world.nearMisses = outcome === 'escaped' ? 7 : 2;
-  world.lives = outcome === 'escaped' ? 2 : 0;
-  world.elapsed = outcome === 'escaped' ? 68 : 52;
-  world.best = 15740;
-  setChain(world, outcome === 'escaped' ? 11 : 4, outcome === 'escaped' ? 'FREEDOM' : 'STREAK LOST');
-  world.outcome = outcome;
-  world.screen = 'end';
-  world.spotted = 0;
-  world.banner.timer = 0;
-  world.hazards.items.length = 0;
-  if (outcome === 'escaped') {
-    emitGold(world.particles, world.random, 640, 300);
-    emit(world.particles, world.random, {
-      x: 640, y: 340, count: 30, speed: 280, life: 1.4, size: 8,
-      colors: ['#f3bd57', '#e97835', '#7d9365', '#fff2d4'], kind: 'dust', gravity: 120
-    });
+function endingShot(run, escaped) {
+  sceneSetup(run, SPECS.goal);
+  run.score = escaped ? 21340 : 9130;
+  run.corns = escaped ? 12 : 6;
+  run.dodges = escaped ? 7 : 2;
+  run.lives = escaped ? 2 : 0;
+  run.elapsed = escaped ? 68 : 52;
+  run.best = 21340;
+  streakPose(run, escaped ? 11 : 4, escaped ? 'FREEDOM' : 'STREAK LOST');
+  run.result = escaped ? 'escaped' : 'caught';
+  run.screen = 'end';
+  run.spotted = 0;
+  run.banner.left = 0;
+  run.props.items.length = 0;
+  if (escaped) {
+    grainBurst(run.sparks, run.random, 640, 300);
+    dustCloud(run.sparks, run.random, 640, 340, ['#f3bd57', '#e97835', '#7d9365', '#fff2d4']);
+  } else {
+    featherBurst(run.sparks, run.random, 620, 560);
   }
 }
 
-export function stageShot(world) {
+export function stageShot(run) {
   const params = new URLSearchParams(window.location.search);
-  const shot = params.get('shot');
-  if (!shot) return false;
+  const chosen = params.get('shot');
+  if (!chosen) return false;
   const seed = Number(params.get('seed')) || 7;
-  resetWorld(world, seed);
-  world.best = 15740;
-  world.staged = true;
-  world.tutorial.dismissed = true;
+  restartRun(run, seed);
+  run.best = 21340;
+  run.staged = true;
+  run.tutorial.gone = true;
 
-  if (shot === 'title') {
-    world.screen = 'title';
-    world.distance = 0;
-  } else if (shot === 'farmyard' || shot === 'cover') {
-    stageFarmyard(world);
-  } else if (shot === 'kitchen') {
-    stageKitchen(world);
-  } else if (shot === 'end') {
-    stageEnding(world, 'escaped');
-  } else if (shot === 'caught') {
-    stageEnding(world, 'caught');
+  if (chosen === 'title') {
+    run.screen = 'title';
+    run.distance = 0;
+  } else if (chosen === 'farmyard' || chosen === 'cover') {
+    farmyardShot(run);
+  } else if (chosen === 'kitchen') {
+    kitchenShot(run);
+  } else if (chosen === 'end') {
+    endingShot(run, true);
+  } else if (chosen === 'caught') {
+    endingShot(run, false);
   } else {
-    world.staged = false;
+    run.staged = false;
     return false;
   }
   return true;

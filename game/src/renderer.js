@@ -1,106 +1,129 @@
-import { TUNING, VIEW } from './config.js';
+import { HUES, VIEW } from './config.js';
 import { drawBackdrop } from './render/backdrop.js';
-import { drawFarmer, drawTurkey } from './render/actors.js';
-import { drawActiveProps, drawCoverProps, drawDecoys } from './render/props.js';
-import { drawParticles } from './render/particles.js';
-import { drawEffects } from './render/effects.js';
+import { drawBird, drawDecoys, drawFarmer } from './render/actors.js';
+import { drawProps } from './render/props.js';
+import { drawSparks } from './render/particles.js';
+import { drawScreenEffects, drawWorldEffects } from './render/effects.js';
+import { drawCoach } from './render/coach.js';
 import { drawHud } from './render/hud.js';
-import { drawEndScreen, drawPauseScreen, drawTitleScreen } from './render/screens.js';
-import { drawCompactHud, drawMobileFrame, drawMobileOverlay, mobileButtons } from './render/mobile.js';
+import { drawTouchControls, touchActionAt } from './render/mobile.js';
+import { drawPause, drawTitle } from './render/screens.js';
 
-export function createRenderer(canvas) {
-  const ctx = canvas.getContext('2d', { alpha: false });
-  let ratio = 1;
-  let scale = 1;
-  let offsetX = 0;
-  let offsetY = 0;
-  let cameraX = 0;
-  let portrait = false;
+export function createView(surface) {
+  const ctx = surface.getContext('2d', { alpha: false });
+  let layout = { scale: 1, offsetX: 0, offsetY: 0, left: 0, top: 0, width: VIEW.width, height: VIEW.height };
+  let ui = { x: 0, y: 0, w: VIEW.width, h: VIEW.height };
   let cssWidth = VIEW.width;
   let cssHeight = VIEW.height;
 
   function resize() {
-    ratio = Math.min(2, window.devicePixelRatio || 1);
-    cssWidth = Math.max(1, canvas.clientWidth);
-    cssHeight = Math.max(1, canvas.clientHeight);
-    const width = Math.max(1, Math.round(cssWidth * ratio));
-    const height = Math.max(1, Math.round(cssHeight * ratio));
-    if (canvas.width !== width || canvas.height !== height) {
-      canvas.width = width;
-      canvas.height = height;
+    const box = surface.getBoundingClientRect();
+    cssWidth = Math.max(1, box.width || VIEW.width);
+    cssHeight = Math.max(1, box.height || VIEW.height);
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const width = Math.round(cssWidth * dpr);
+    const height = Math.round(cssHeight * dpr);
+    if (surface.width !== width || surface.height !== height) {
+      surface.width = width;
+      surface.height = height;
     }
-    portrait = cssHeight > cssWidth * 1.18;
-    if (portrait) {
-      scale = cssWidth / TUNING.portraitWidth;
-      offsetX = 0;
-      offsetY = (cssHeight - VIEW.height * scale) / 2;
-      cameraX = TUNING.minX - 16;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const ratio = cssWidth / cssHeight;
+    if (ratio >= 1.15) {
+      const scale = Math.min(cssWidth / VIEW.width, cssHeight / VIEW.height);
+      layout = {
+        scale,
+        offsetX: (cssWidth - VIEW.width * scale) / 2,
+        offsetY: (cssHeight - VIEW.height * scale) / 2,
+        left: 0, top: 0, width: VIEW.width, height: VIEW.height
+      };
+      ui = { x: 0, y: 0, w: VIEW.width, h: VIEW.height };
     } else {
-      scale = Math.min(cssWidth / VIEW.width, cssHeight / VIEW.height);
-      offsetX = (cssWidth - VIEW.width * scale) / 2;
-      offsetY = (cssHeight - VIEW.height * scale) / 2;
-      cameraX = 0;
+      const scale = cssHeight / VIEW.height;
+      const visibleWidth = cssWidth / scale;
+      layout = {
+        scale,
+        offsetX: 0,
+        offsetY: 0,
+        left: 0, top: 0, width: visibleWidth, height: VIEW.height
+      };
+      ui = { x: 8, y: 8, w: visibleWidth - 16, h: VIEW.height - 16 };
     }
   }
 
-  function toLogical(event) {
-    const bounds = canvas.getBoundingClientRect();
-    const xCss = event.clientX - bounds.left;
-    const yCss = event.clientY - bounds.top;
+  function focus(run) {
+    if (layout.width >= VIEW.width) {
+      layout.left = 0;
+      return;
+    }
+    const wanted = run.bird.x + 86;
+    const minimum = layout.width / 2 + 12;
+    const maximum = VIEW.width - layout.width / 2 - 12;
+    layout.left = Math.max(minimum, Math.min(maximum, wanted - layout.width / 2));
+    ui.x = layout.left + 8;
+  }
+
+  function toScene(event) {
+    const box = surface.getBoundingClientRect();
+    const px = (event.clientX - box.left) * (cssWidth / Math.max(1, box.width));
+    const py = (event.clientY - box.top) * (cssHeight / Math.max(1, box.height));
     return {
-      x: (xCss - offsetX) / scale + cameraX,
-      y: (yCss - offsetY) / scale
+      x: layout.left + (px - layout.offsetX) / layout.scale,
+      y: layout.top + (py - layout.offsetY) / layout.scale
     };
   }
 
-  function mobileButtonAt(point) {
-    if (!portrait) return null;
-    const button = mobileButtons(cameraX).find((rect) => point.x >= rect.x && point.x <= rect.x + rect.w && point.y >= rect.y && point.y <= rect.y + rect.h);
-    return button ? button.action : null;
-  }
+  function draw(run, clock, pointer, soundOn) {
+    resize();
+    focus(run);
+    const scale = layout.scale;
+    const shakeX = run.shake > 0 ? (Math.sin(clock * 71) + Math.sin(clock * 43)) * run.shake * 5 : 0;
+    const shakeY = run.shake > 0 ? (Math.cos(clock * 61) + Math.sin(clock * 37)) * run.shake * 4 : 0;
 
-  function drawWorld(world, clock) {
+    ctx.fillStyle = HUES.ink;
+    ctx.fillRect(0, 0, cssWidth, cssHeight);
+
     ctx.save();
-    if (world.shake > 0) {
-      ctx.translate(Math.sin(clock * 77) * world.shake * 7, Math.cos(clock * 91) * world.shake * 5);
+    ctx.translate(layout.offsetX + shakeX * scale, layout.offsetY + shakeY * scale);
+    ctx.scale(scale, scale);
+    ctx.translate(-layout.left, -layout.top);
+    drawBackdrop(ctx, run, clock);
+    drawProps(ctx, run, clock);
+    drawDecoys(ctx, run, clock);
+    drawFarmer(ctx, run, clock);
+    drawBird(ctx, run, clock);
+    drawSparks(ctx, run.sparks);
+    drawWorldEffects(ctx, run, clock);
+    ctx.restore();
+
+    ctx.save();
+    ctx.translate(layout.offsetX, layout.offsetY);
+    ctx.scale(scale, scale);
+    ctx.translate(-layout.left, -layout.top);
+    drawScreenEffects(ctx, run, clock, ui);
+    drawHud(ctx, run, ui);
+    drawCoach(ctx, run, ui, clock);
+    drawTouchControls(ctx, run, ui);
+    if (run.screen === 'title') drawTitle(ctx, run, clock, ui);
+    if (run.screen === 'paused') drawPause(ctx, run, clock, ui);
+    if (soundOn === false && ui.w >= 600) {
+      ctx.globalAlpha = 0.6;
+      ctx.font = '700 12px system-ui, sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillStyle = HUES.cream;
+      ctx.fillText('SOUND OFF · M', ui.x + ui.w - 20, ui.y + ui.h - 18);
+      ctx.globalAlpha = 1;
     }
-    drawBackdrop(ctx, world, clock);
-    drawCoverProps(ctx, world.hazards.items, clock, world.stageIndex === 2);
-    drawDecoys(ctx, world.decoys, clock);
-    drawActiveProps(ctx, world.hazards.items, clock);
-    drawFarmer(ctx, world.farmer, clock);
-    drawTurkey(ctx, world.turkey, clock);
-    drawParticles(ctx, world.particles);
-    drawEffects(ctx, world, clock);
     ctx.restore();
   }
 
-  function draw(world, clock, input, audioEnabled) {
-    resize();
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.fillStyle = '#1a1017';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-    if (portrait) {
-      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-      drawMobileFrame(ctx, cssWidth, cssHeight, world, clock);
-    }
-
-    ctx.setTransform(ratio * scale, 0, 0, ratio * scale, ratio * offsetX, ratio * offsetY);
-    ctx.translate(-cameraX, 0);
-    drawWorld(world, clock);
-
-    if (portrait) {
-      if (world.screen === 'play') drawCompactHud(ctx, world, cameraX, clock, audioEnabled);
-      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-      if (world.screen !== 'play') drawMobileOverlay(ctx, cssWidth, cssHeight, world, world.screen, clock);
-    } else {
-      drawHud(ctx, world, clock, audioEnabled);
-      if (world.screen === 'title') drawTitleScreen(ctx, world, input.pointer, clock);
-      else if (world.screen === 'end') drawEndScreen(ctx, world, input.pointer, clock);
-      else if (world.screen === 'paused') drawPauseScreen(ctx, input.pointer, clock);
-    }
-  }
-
-  return { draw, toLogical, mobileButtonAt, resize };
+  return {
+    draw,
+    toScene,
+    touchActionAt(pointer) {
+      return touchActionAt(pointer, ui);
+    },
+    get ui() { return ui; }
+  };
 }

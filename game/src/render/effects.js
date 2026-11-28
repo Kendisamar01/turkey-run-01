@@ -1,104 +1,96 @@
-import { PALETTE, VIEW } from '../config.js';
-import { clamp01, pulse } from '../tween.js';
-import { label, roundedRect } from './draw-utils.js';
+import { HUES, VIEW } from '../config.js';
+import { label, meter, pill, rounded, text } from './draw-utils.js';
 
-function drawChainAura(ctx, world, clock) {
-  if (world.chain.count < 3) return;
-  const strength = Math.min(1, (world.chain.count - 2) / 7);
-  const radius = 70 + strength * 26 + world.chain.pulse * 18;
-  ctx.save();
-  ctx.globalAlpha = 0.22 + strength * 0.35 + pulse(clock, 5, 0.08);
-  ctx.strokeStyle = PALETTE.chain;
-  ctx.lineWidth = 3 + strength * 3;
-  ctx.beginPath();
-  ctx.ellipse(world.turkey.x - 2, world.turkey.y - 6, radius, radius * 0.86, 0, 0, Math.PI * 2);
-  ctx.stroke();
-  for (let index = 0; index < Math.min(8, world.chain.count); index += 1) {
-    const angle = clock * 2.2 + index * (Math.PI * 2 / Math.min(8, world.chain.count));
-    const x = world.turkey.x + Math.cos(angle) * radius;
-    const y = world.turkey.y - 8 + Math.sin(angle) * radius * 0.72;
-    ctx.fillStyle = index % 2 ? PALETTE.gold : PALETTE.cream;
-    ctx.beginPath();
-    ctx.arc(x, y, 3 + strength * 2, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.restore();
-}
-
-function drawSpeedLines(ctx, world, clock) {
-  if (world.turkey.dashTimer <= 0 && world.chain.count < 7) return;
-  const amount = world.turkey.dashTimer > 0 ? 9 : 5;
-  ctx.save();
-  ctx.globalAlpha = world.turkey.dashTimer > 0 ? 0.5 : 0.25;
-  ctx.strokeStyle = world.chain.count >= 7 ? PALETTE.chain : PALETTE.cream;
+function speedLines(ctx, run, clock) {
+  if (run.bird.burstLeft <= 0 && run.frenzy.active <= 0 && run.streak.count < 7) return;
+  const strong = run.frenzy.active > 0 ? 1 : run.bird.burstLeft > 0 ? 0.85 : 0.36;
+  ctx.globalAlpha = strong * 0.5;
+  ctx.strokeStyle = run.frenzy.active > 0 ? HUES.streak : HUES.cream;
   ctx.lineWidth = 3;
-  for (let index = 0; index < amount; index += 1) {
-    const lane = 330 + ((index * 97) % 320);
-    const sweep = ((clock * 900 + index * 211) % 1200) + 80;
-    const x = VIEW.width - sweep;
+  for (let index = 0; index < 14; index += 1) {
+    const y = 275 + ((index * 71 + clock * 780) % 460);
+    const x = ((index * 193 + clock * 900) % 1380) - 80;
     ctx.beginPath();
-    ctx.moveTo(x, lane);
-    ctx.lineTo(x - 54, lane + 2);
+    ctx.moveTo(x, y);
+    ctx.lineTo(x - 60 - strong * 90, y);
     ctx.stroke();
   }
+  ctx.globalAlpha = 1;
+}
+
+function spotlight(ctx, run) {
+  if (run.spotted <= 0.05) return;
+  ctx.save();
+  ctx.globalCompositeOperation = 'multiply';
+  const shade = ctx.createRadialGradient(run.bird.x, run.bird.y - 20, 90, run.bird.x, run.bird.y - 20, 520);
+  shade.addColorStop(0, 'rgba(255, 255, 255, 1)');
+  shade.addColorStop(1, `rgba(120, 55, 64, ${0.35 + run.spotted * 0.55})`);
+  ctx.fillStyle = shade;
+  ctx.fillRect(0, 0, VIEW.width, VIEW.height);
   ctx.restore();
 }
 
-function drawTelegraphs(ctx, world, clock) {
-  ctx.save();
-  for (const item of world.hazards.items) {
-    if (item.x < 960 || item.x > 1380) continue;
-    const danger = item.type === 'knife' || item.type === 'pan' || item.type === 'oven'
-      || item.type === 'roller' || item.type === 'steam' || item.type === 'pie' || item.type === 'rake';
-    if (!danger) continue;
-    const blink = 0.3 + pulse(clock + item.phase, 4.4, 0.26);
-    ctx.globalAlpha = blink;
-    ctx.fillStyle = item.type === 'steam' && item.active ? PALETTE.cream : PALETTE.alert;
-    ctx.beginPath();
-    ctx.moveTo(1264, item.y - 12);
-    ctx.lineTo(1236, item.y);
-    ctx.lineTo(1264, item.y + 12);
-    ctx.closePath();
-    ctx.fill();
+function popups(ctx, run) {
+  for (const popup of run.popups) {
+    const fade = Math.min(1, popup.left / 0.3);
+    ctx.globalAlpha = fade;
+    label(ctx, popup.text, popup.x, popup.y, popup.size, popup.tint, 'center');
+    ctx.globalAlpha = 1;
   }
-  ctx.restore();
 }
 
-function drawPopups(ctx, world) {
-  ctx.save();
-  ctx.textBaseline = 'middle';
-  for (const popup of world.popups) {
-    const life = clamp01(popup.life / popup.ttl);
-    const rise = (1 - life) * 16;
-    ctx.globalAlpha = Math.min(1, life * 1.8);
-    ctx.font = `900 ${popup.size || 19}px Georgia, serif`;
-    ctx.textAlign = 'center';
-    ctx.lineWidth = 5;
-    ctx.strokeStyle = 'rgba(43, 26, 32, 0.78)';
-    ctx.strokeText(popup.text, popup.x, popup.y - rise);
-    ctx.fillStyle = popup.color;
-    ctx.fillText(popup.text, popup.x, popup.y - rise);
-  }
-  ctx.restore();
-}
-
-function drawHiddenMarker(ctx, world, clock) {
-  if (!world.turkey.hidden) return;
-  const x = world.turkey.x;
-  const y = world.turkey.y - 112 + Math.sin(clock * 4) * 3;
-  ctx.save();
-  ctx.globalAlpha = 0.9;
-  roundedRect(ctx, x - 42, y - 14, 84, 28, 9);
-  ctx.fillStyle = 'rgba(125, 147, 101, 0.92)';
+function banner(ctx, run, ui) {
+  if (run.banner.left <= 0 || !run.banner.title) return;
+  const width = Math.min(ui.w - 28, 520);
+  const x = ui.x + (ui.w - width) / 2;
+  const y = ui.y + 104;
+  const fade = Math.min(1, run.banner.left / 0.4);
+  ctx.globalAlpha = fade;
+  rounded(ctx, x, y, width, run.banner.note ? 72 : 48, 20);
+  ctx.fillStyle = 'rgba(43, 26, 32, 0.78)';
   ctx.fill();
-  label(ctx, 'HIDDEN', x, y, 13, PALETTE.cream, 900, 'center');
-  ctx.restore();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = run.banner.tint;
+  ctx.stroke();
+  label(ctx, run.banner.title, x + width / 2, y + (run.banner.note ? 25 : 24), 25, run.banner.tint, 'center');
+  if (run.banner.note) {
+    text(ctx, run.banner.note, x + width / 2, y + 53, 14, HUES.cream, 'center', 600);
+  }
+  ctx.globalAlpha = 1;
 }
 
-export function drawEffects(ctx, world, clock) {
-  drawTelegraphs(ctx, world, clock);
-  drawSpeedLines(ctx, world, clock);
-  drawChainAura(ctx, world, clock);
-  drawHiddenMarker(ctx, world, clock);
-  drawPopups(ctx, world);
+function frenzyWash(ctx, run, ui) {
+  if (run.frenzy.active <= 0) return;
+  ctx.globalAlpha = 0.16 + Math.sin(run.elapsed * 13) * 0.05;
+  ctx.fillStyle = HUES.streak;
+  ctx.fillRect(ui.x, ui.y, ui.w, ui.h);
+  ctx.globalAlpha = 1;
+}
+
+export function drawWorldEffects(ctx, run, clock) {
+  speedLines(ctx, run, clock);
+  spotlight(ctx, run);
+  popups(ctx, run);
+}
+
+export function drawScreenEffects(ctx, run, clock, ui) {
+  frenzyWash(ctx, run, ui);
+  banner(ctx, run, ui);
+  if (run.flash > 0) {
+    ctx.globalAlpha = Math.min(0.6, run.flash * 0.6);
+    ctx.fillStyle = run.result === 'caught' ? HUES.danger : HUES.cream;
+    ctx.fillRect(ui.x, ui.y, ui.w, ui.h);
+    ctx.globalAlpha = 1;
+  }
+  ctx.save();
+  ctx.globalAlpha = 0.22;
+  const vignette = ctx.createRadialGradient(
+    ui.x + ui.w / 2, ui.y + ui.h / 2, Math.min(ui.w, ui.h) * 0.25,
+    ui.x + ui.w / 2, ui.y + ui.h / 2, Math.max(ui.w, ui.h) * 0.72
+  );
+  vignette.addColorStop(0, 'rgba(43, 26, 32, 0)');
+  vignette.addColorStop(1, 'rgba(43, 26, 32, 0.9)');
+  ctx.fillStyle = vignette;
+  ctx.fillRect(ui.x, ui.y, ui.w, ui.h);
+  ctx.restore();
 }

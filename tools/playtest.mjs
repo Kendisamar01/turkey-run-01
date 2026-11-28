@@ -25,12 +25,12 @@ try {
   await page.setCacheEnabled(false);
   await page.goto(`${base}/`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__shotReady === true, { timeout: 15000 });
-  console.log('title status:', await page.$eval('#status', (node) => node.textContent));
+  console.log('title status:', await page.$eval('#announcement', (node) => node.textContent));
   const resources = await page.evaluate(() => performance.getEntriesByType('resource').map((item) => item.name));
   console.log('offsite requests:', resources.filter((url) => !url.startsWith(base)));
 
   await page.keyboard.press('Enter');
-  await page.waitForFunction(() => document.querySelector('#status').textContent.startsWith('Running'), { timeout: 5000 });
+  await page.waitForFunction(() => document.querySelector('#announcement').textContent.startsWith('Running'), { timeout: 5000 });
   await page.keyboard.down('ArrowRight');
   await page.keyboard.down('ArrowUp');
   await new Promise((resolve) => setTimeout(resolve, 700));
@@ -40,13 +40,18 @@ try {
   await page.keyboard.press('Shift');
   await new Promise((resolve) => setTimeout(resolve, 80));
   await page.keyboard.press('Space');
-  await new Promise((resolve) => setTimeout(resolve, 900));
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  await page.evaluate(() => window.__gameTest.chargeFrenzy());
+  await page.keyboard.press('g');
+  await page.waitForFunction(() => window.__gameDebug().frenzy.active > 0, { timeout: 3000 });
+  await new Promise((resolve) => setTimeout(resolve, 500));
   await page.keyboard.up('ArrowRight');
   const desktop = await page.evaluate(() => window.__gameDebug());
   console.log('desktop debug:', desktop);
-  if (!desktop.tutorial.move || !desktop.tutorial.hide || !desktop.tutorial.dash || !desktop.tutorial.decoy) {
+  if (!desktop.tutorial.move || !desktop.tutorial.hide || !desktop.tutorial.dash || !desktop.tutorial.decoy || !desktop.tutorial.frenzy) {
     throw new Error('desktop tutorial did not register every input');
   }
+  if (desktop.frenzy.uses !== 1) throw new Error('frenzy did not activate');
 
   await page.keyboard.press('p');
   await page.waitForFunction(() => window.__gameDebug().screen === 'paused', { timeout: 3000 });
@@ -54,11 +59,11 @@ try {
   await page.waitForFunction(() => window.__gameDebug().screen === 'play' && window.__gameDebug().distance < 20, { timeout: 3000 });
   await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2 });
   await new Promise((resolve) => setTimeout(resolve, 400));
-  console.log('portrait canvas:', await page.$eval('#game', (node) => {
+  console.log('portrait canvas:', await page.$eval('#stage', (node) => {
     const bounds = node.getBoundingClientRect();
     return { css: [Math.round(bounds.width), Math.round(bounds.height)], pixels: [node.width, node.height] };
   }));
-  await page.mouse.click(58, 651);
+  await page.mouse.click(188, 642);
   await new Promise((resolve) => setTimeout(resolve, 180));
   const mobile = await page.evaluate(() => window.__gameDebug());
   console.log('portrait debug after HIDE tap:', mobile);
@@ -69,6 +74,8 @@ try {
   const staged = await page.evaluate(() => window.__gameDebug());
   console.log('kitchen staging:', staged);
   if (staged.shield !== 1 || staged.stage !== 'kitchen') throw new Error('kitchen staging missing shield');
+  if (staged.golden < 3.3) throw new Error('kitchen staging missing golden corn');
+  if (staged.frenzy.active <= 0 || staged.frenzy.uses !== 1) throw new Error('kitchen staging missing frenzy');
 
   console.log('problems:', problems.length ? problems : 'none');
   if (problems.length) throw new Error(`playtest problems: ${problems.join(' | ')}`);

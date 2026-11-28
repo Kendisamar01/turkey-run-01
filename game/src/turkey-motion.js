@@ -1,126 +1,120 @@
-import { TUNING } from './config.js';
-import { approach } from './tween.js';
+import { SPECS } from './config.js';
+import { easeTo } from './tween.js';
+import { lightFrenzy } from './frenzy.js';
 
-export function createTurkey() {
+export function makeBird() {
   return {
-    x: 225,
-    y: 560,
-    vx: 0,
-    vy: 0,
-    hidden: false,
-    hideTimer: 0,
-    hideCooldown: 0,
-    dashTimer: 0,
-    dashCooldown: 0,
-    invulnerable: 0,
-    shield: 0,
-    shieldFlash: 0,
-    tilt: 0,
-    stride: 0,
-    dodge: 0
+    x: 225, y: 560, vx: 0, vy: 0,
+    veiled: false, veilLeft: 0, veilCooldown: 0,
+    burstLeft: 0, burstCooldown: 0, dodge: 0,
+    grace: 0, guard: 0, guardFlash: 0,
+    lean: 0, stride: 0
   };
 }
 
-export function resetTurkey(turkey) {
-  turkey.x = 225;
-  turkey.y = 560;
-  turkey.vx = 0;
-  turkey.vy = 0;
-  turkey.hidden = false;
-  turkey.hideTimer = 0;
-  turkey.hideCooldown = 0;
-  turkey.dashTimer = 0;
-  turkey.dashCooldown = 0;
-  turkey.invulnerable = 0;
-  turkey.shield = 0;
-  turkey.shieldFlash = 0;
-  turkey.tilt = 0;
-  turkey.stride = 0;
-  turkey.dodge = 0;
+export function resetBird(bird) {
+  bird.x = 225;
+  bird.y = 560;
+  bird.vx = 0;
+  bird.vy = 0;
+  bird.veiled = false;
+  bird.veilLeft = 0;
+  bird.veilCooldown = 0;
+  bird.burstLeft = 0;
+  bird.burstCooldown = 0;
+  bird.dodge = 0;
+  bird.grace = 0;
+  bird.guard = 0;
+  bird.guardFlash = 0;
+  bird.lean = 0;
+  bird.stride = 0;
 }
 
-export function isBesideCover(world, turkey) {
-  return world.hazards.items.some((item) => {
-    if (item.type !== 'cover') return false;
-    return Math.abs(item.x - turkey.x) < 108 && Math.abs(item.y - turkey.y) < 112;
-  });
+export function besideCover(run, bird) {
+  return run.props.items.some((item) => item.type === 'cover'
+    && Math.abs(item.x - bird.x) < 108
+    && Math.abs(item.y - bird.y) < 112);
 }
 
-function readDirection(input, turkey) {
+function directionFrom(controls, bird) {
   let x = 0;
   let y = 0;
-  if (input.isHeld('left')) x -= 1;
-  if (input.isHeld('right')) x += 1;
-  if (input.isHeld('up')) y -= 1;
-  if (input.isHeld('down')) y += 1;
-  if (x === 0 && y === 0 && input.pointer.down) {
-    const dx = input.pointer.x - turkey.x;
-    const dy = input.pointer.y - turkey.y;
+  if (controls.isDown('left')) x -= 1;
+  if (controls.isDown('right')) x += 1;
+  if (controls.isDown('up')) y -= 1;
+  if (controls.isDown('down')) y += 1;
+  if (x === 0 && y === 0 && controls.pointer.down) {
+    const dx = controls.pointer.x - bird.x;
+    const dy = controls.pointer.y - bird.y;
     if (dx < -20) x = -1;
-    else if (dx > 20) x = 1;
+    if (dx > 20) x = 1;
     if (dy < -22) y = -1;
-    else if (dy > 22) y = 1;
+    if (dy > 22) y = 1;
   }
   return { x, y };
 }
 
-export function updateTurkey(turkey, input, world, dt) {
+export function moveBird(bird, controls, run, dt) {
   const events = {};
-  turkey.invulnerable = Math.max(0, turkey.invulnerable - dt);
-  turkey.hideCooldown = Math.max(0, turkey.hideCooldown - dt);
-  turkey.dashCooldown = Math.max(0, turkey.dashCooldown - dt);
-  turkey.dashTimer = Math.max(0, turkey.dashTimer - dt);
-  turkey.shieldFlash = Math.max(0, turkey.shieldFlash - dt);
-  turkey.dodge = Math.max(0, turkey.dodge - dt);
+  bird.grace = Math.max(0, bird.grace - dt);
+  bird.veilCooldown = Math.max(0, bird.veilCooldown - dt);
+  bird.burstCooldown = Math.max(0, bird.burstCooldown - dt);
+  bird.burstLeft = Math.max(0, bird.burstLeft - dt);
+  bird.guardFlash = Math.max(0, bird.guardFlash - dt);
+  bird.dodge = Math.max(0, bird.dodge - dt);
 
-  if (turkey.hideTimer > 0) {
-    turkey.hideTimer -= dt;
-    if (turkey.hideTimer <= 0) {
-      turkey.hidden = false;
-      turkey.hideCooldown = TUNING.hideCooldown;
+  if (bird.veilLeft > 0) {
+    bird.veilLeft -= dt;
+    if (bird.veilLeft <= 0) {
+      bird.veiled = false;
+      bird.veilCooldown = SPECS.veilCooldown;
     }
   }
 
-  if (input.consume('dash') && turkey.dashCooldown <= 0 && !turkey.hidden) {
-    turkey.dashTimer = TUNING.dashDuration;
-    turkey.dodge = TUNING.dashDuration + 0.1;
-    turkey.dashCooldown = TUNING.dashCooldown;
-    world.tutorial.used.dash = true;
-    events.dash = true;
+  if (controls.take('frenzy') && lightFrenzy(run.frenzy)) {
+    run.tutorial.used.frenzy = true;
+    events.frenzy = true;
   }
 
-  if (input.consume('hide') && turkey.hideCooldown <= 0 && !turkey.hidden) {
-    turkey.hidden = true;
-    const shelter = isBesideCover(world, turkey);
-    turkey.hideTimer = TUNING.hideDuration * (shelter ? 1.55 : 1);
-    world.tutorial.used.hide = true;
-    events.hide = true;
+  if (controls.take('burst') && bird.burstCooldown <= 0 && !bird.veiled) {
+    bird.burstLeft = SPECS.burstTime;
+    bird.dodge = SPECS.burstTime + 0.1;
+    bird.burstCooldown = SPECS.burstCooldown;
+    run.tutorial.used.dash = true;
+    events.burst = true;
   }
 
-  if (input.consume('decoy') && world.power.decoyCooldown <= 0 && world.decoys.length < 2) {
-    world.power.decoyCooldown = TUNING.decoyCooldown;
-    world.decoys.push({
-      x: Math.max(90, turkey.x - 92),
-      y: Math.max(TUNING.minY, Math.min(TUNING.maxY, turkey.y + (world.random() - 0.5) * 90)),
-      life: TUNING.decoyLife,
-      phase: world.random() * Math.PI * 2
+  if (controls.take('veil') && bird.veilCooldown <= 0 && !bird.veiled) {
+    bird.veiled = true;
+    bird.veilLeft = SPECS.veilTime * (besideCover(run, bird) ? 1.55 : 1);
+    run.tutorial.used.hide = true;
+    events.veil = true;
+  }
+
+  if (controls.take('lure') && run.power.lureCooldown <= 0 && run.decoys.length < 2) {
+    run.power.lureCooldown = SPECS.lureCooldown;
+    run.decoys.push({
+      x: Math.max(90, bird.x - 92),
+      y: Math.max(SPECS.topEdge, Math.min(SPECS.bottomEdge, bird.y + (run.random() - 0.5) * 90)),
+      life: SPECS.lureLife,
+      phase: run.random() * Math.PI * 2
     });
-    world.tutorial.used.decoy = true;
-    events.decoy = true;
+    run.tutorial.used.decoy = true;
+    events.lure = true;
   }
 
-  const direction = readDirection(input, turkey);
-  if (direction.x !== 0 || direction.y !== 0) world.tutorial.used.move = true;
+  const direction = directionFrom(controls, bird);
+  if (direction.x || direction.y) run.tutorial.used.move = true;
 
-  const slow = turkey.hidden ? 0.3 : 1;
-  const dash = turkey.dashTimer > 0;
-  const targetVx = direction.x * TUNING.moveX * slow * (dash ? 1.12 : 1) + (dash ? TUNING.dashBoost : 0);
-  const targetVy = direction.y * TUNING.moveY * slow;
-  turkey.vx = approach(turkey.vx, targetVx, dash ? 24 : 14, dt);
-  turkey.vy = approach(turkey.vy, targetVy, 13, dt);
-  turkey.x = Math.max(TUNING.minX, Math.min(TUNING.maxX, turkey.x + turkey.vx * dt));
-  turkey.y = Math.max(TUNING.minY, Math.min(TUNING.maxY, turkey.y + turkey.vy * dt));
-  turkey.tilt = approach(turkey.tilt, Math.max(-0.6, Math.min(0.6, turkey.vx / 720)), 9, dt);
-  turkey.stride += dt * (Math.abs(turkey.vx) + Math.abs(turkey.vy) > 35 ? 12 : 3);
+  const slow = bird.veiled ? 0.3 : 1;
+  const boosting = bird.burstLeft > 0;
+  const targetX = direction.x * SPECS.steerX * slow * (boosting ? 1.12 : 1) + (boosting ? SPECS.burstPush : 0);
+  const targetY = direction.y * SPECS.steerY * slow;
+  bird.vx = easeTo(bird.vx, targetX, boosting ? 24 : 14, dt);
+  bird.vy = easeTo(bird.vy, targetY, 13, dt);
+  bird.x = Math.max(SPECS.leftEdge, Math.min(SPECS.rightEdge, bird.x + bird.vx * dt));
+  bird.y = Math.max(SPECS.topEdge, Math.min(SPECS.bottomEdge, bird.y + bird.vy * dt));
+  bird.lean = easeTo(bird.lean, Math.max(-0.6, Math.min(0.6, bird.vx / 720)), 9, dt);
+  bird.stride += dt * (Math.abs(bird.vx) + Math.abs(bird.vy) > 35 ? 12 : 3);
   return events;
 }

@@ -14,18 +14,19 @@ const requiredGameFiles = [
   'src/tween.js',
   'src/input.js',
   'src/audio.js',
+  'src/frenzy.js',
   'src/particles.js',
   'src/turkey-motion.js',
   'src/farmer-ai.js',
   'src/hazards.js',
   'src/world.js',
   'src/shot-staging.js',
+  'src/staged-props.js',
   'src/renderer.js',
   'src/render/draw-utils.js',
   'src/render/backdrop.js',
   'src/render/actors.js',
   'src/render/props.js',
-  'src/render/new-props.js',
   'src/render/particles.js',
   'src/render/effects.js',
   'src/render/coach.js',
@@ -53,8 +54,8 @@ for (const shot of requiredShots) {
   if (statSync(target).size < 4096) throw new Error(`screenshots/${shot} is too small`);
 }
 const entrySource = readFileSync(join(here, 'game', 'src', 'main.js'), 'utf8');
-if (!entrySource.includes('__gameDebug') || !entrySource.includes('decoy') || !entrySource.includes('chain')) {
-  throw new Error('game/src/main.js is missing the debug entrypoint');
+for (const marker of ['__gameDebug', 'decoy', 'chain', 'frenzy']) {
+  if (!entrySource.includes(marker)) throw new Error(`game/src/main.js is missing ${marker}`);
 }
 
 mkdirSync(out, { recursive: true });

@@ -1,42 +1,46 @@
-import { TUNING } from '../config.js';
-import { easeOutCubic, pulse } from '../tween.js';
-import { keyCap, label, panel, roundedRect } from './draw-utils.js';
+import { HUES, SPECS } from '../config.js';
+import { label, pill, rounded, text } from './draw-utils.js';
 
-const lessons = Object.freeze([
-  Object.freeze({ key: 'move', cap: 'WASD', title: 'RUN', detail: 'Arrow keys, WASD, or drag the mouse' }),
-  Object.freeze({ key: 'hide', cap: 'SPACE', title: 'HIDE', detail: 'Duck beside hay bales and counters' }),
-  Object.freeze({ key: 'dash', cap: 'SHIFT', title: 'DASH', detail: 'Burst forward when the net is close' }),
-  Object.freeze({ key: 'decoy', cap: 'F / E', title: 'DECOY', detail: 'Drop a fake bird; the farmer follows it' }),
-  Object.freeze({ key: 'shield', cap: 'GRAB', title: 'PUMPKIN SHIELD', detail: 'One pickup absorbs one nasty hit' }),
-  Object.freeze({ key: 'chain', cap: 'STREAK', title: 'FEAST STREAK', detail: 'Chain corn and close calls for bonus points' })
+const HINTS = Object.freeze([
+  { key: 'move', title: 'MOVE', titleText: 'Arrows / WASD', note: 'Steer clear of the net' },
+  { key: 'hide', title: 'HIDE', titleText: 'Space', note: 'Vanish. Cover lasts longer.' },
+  { key: 'dash', title: 'DASH', titleText: 'Shift', note: 'Blast through the close call' },
+  { key: 'decoy', title: 'DECOY', titleText: 'F', note: 'Send the farmer chasing a fake' },
+  { key: 'frenzy', title: 'FRENZY', titleText: 'G', note: 'At full charge: triple points' }
 ]);
 
-function isDone(lesson, world) {
-  if (lesson.key === 'chain') return world.chain.count >= 3;
-  if (lesson.key === 'shield') return world.turkey.shield > 0 || Boolean(world.tutorial.used.shield);
-  return Boolean(world.tutorial.used[lesson.key]);
+function nextHint(run) {
+  for (const hint of HINTS) {
+    if (!run.tutorial.used[hint.key]) return hint;
+  }
+  return null;
 }
 
-export function drawCoach(ctx, world, clock) {
-  if (world.tutorial.dismissed || world.screen !== 'play') return;
-  const lesson = lessons.find((item) => !isDone(item, world));
-  if (!lesson) return;
-  const entered = Math.min(1, world.elapsed / 0.4);
-  const slide = (1 - easeOutCubic(entered)) * -40;
-  const width = 608;
-  const x = (1280 - width) / 2;
-  const y = 214 + slide;
-  ctx.save();
-  ctx.globalAlpha = Math.min(1, entered) * (0.82 + pulse(clock, 3, 0.08) * 0.18);
-  panel(ctx, x, y, width, 78, 'rgba(43, 26, 32, 0.89)', '#f3bd57', 14);
-  keyCap(ctx, x + 22, y + 21, lesson.cap.length > 3 ? 112 : 68, lesson.cap);
-  label(ctx, lesson.title, x + 150, y + 26, 21, '#f3bd57', 900);
-  label(ctx, lesson.detail, x + 150, y + 54, 15, '#fff2d4', 700);
-  roundedRect(ctx, x + 18, y + 66, width - 36, 6, 3);
-  ctx.fillStyle = 'rgba(255, 242, 212, 0.18)';
+export function drawCoach(ctx, run, ui, clock) {
+  if (run.tutorial.gone || run.screen !== 'play') return;
+  const hint = nextHint(run);
+  if (!hint) return;
+  const opacity = Math.min(1, (run.elapsed - 0.6) * 2) * Math.min(1, (SPECS.coachTime - run.elapsed) * 2);
+  if (opacity <= 0) return;
+  const compact = ui.w < 600;
+  const w = compact ? ui.w - 24 : 340;
+  const x = compact ? ui.x + 12 : ui.x + 18;
+  const y = compact ? ui.y + ui.h - 272 : ui.y + 348;
+  ctx.globalAlpha = Math.max(0, opacity);
+  rounded(ctx, x, y + 4, w, 86, 20);
+  ctx.fillStyle = 'rgba(43, 26, 32, 0.42)';
   ctx.fill();
-  roundedRect(ctx, x + 18, y + 66, (width - 36) * (0.25 + 0.75 * Math.min(1, world.elapsed / TUNING.tutorialTime)), 6, 3);
-  ctx.fillStyle = '#e97835';
+  rounded(ctx, x, y, w, 86, 20);
+  ctx.fillStyle = 'rgba(43, 26, 32, 0.77)';
   ctx.fill();
-  ctx.restore();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = HUES.gold;
+  ctx.stroke();
+  pill(ctx, x + 14, y + 14, 100, 28, 'rgba(243, 189, 87, 0.2)', HUES.gold, 12);
+  text(ctx, hint.title, x + 64, y + 28, 12, HUES.gold, 'center', 800);
+  label(ctx, hint.titleText, x + 128, y + 29, 17, HUES.cream);
+  text(ctx, hint.note, x + 16, y + 62, compact ? 11 : 13, HUES.paper, 'left', 600);
+  label(ctx, `${Math.max(0, Math.ceil(SPECS.coachTime - run.elapsed))}`, x + w - 22, y + 18,
+    12, Math.sin(clock * 5) > 0 ? HUES.gold : HUES.cream, 'center');
+  ctx.globalAlpha = 1;
 }
