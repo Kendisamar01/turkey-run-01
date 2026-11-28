@@ -3,6 +3,7 @@ import { createRandom } from './random.js';
 import { createTurkey, resetTurkey, updateTurkey } from './turkey-motion.js';
 import { createFarmer, resetFarmer, updateFarmer } from './farmer-ai.js';
 import { createHazards, resetHazards, updateHazards } from './hazards.js';
+import { createParticles, emit, emitFeathers, emitGold, resetParticles, updateParticles } from './particles.js';
 
 export function setBanner(world, text, sub, color, duration) {
   world.banner.text = text;
@@ -20,6 +21,10 @@ export function createWorld(seed = 1) {
     progress: 0, stage: STAGES[0], stageIndex: 0,
     spotted: 0, farmerPressure: 0, flash: 0, shake: 0,
     outcome: null, corns: 0, nearMisses: 0,
+    particles: createParticles(), decoys: [],
+    power: { golden: 0, decoyCooldown: 0 },
+    tutorial: { used: {}, dismissed: false },
+    hitStop: 0, farmerBeat: 0, scorePop: 0, trailClock: 0,
     banner: { text: '', sub: '', color: PALETTE.cream, timer: 0, duration: 1 },
     turkey: createTurkey(), farmer: createFarmer(), hazards: createHazards()
   };
@@ -49,6 +54,16 @@ export function resetWorld(world, seed) {
   world.outcome = null;
   world.corns = 0;
   world.nearMisses = 0;
+  world.decoys.length = 0;
+  world.power.golden = 0;
+  world.power.decoyCooldown = 0;
+  world.tutorial.used = {};
+  world.tutorial.dismissed = false;
+  world.hitStop = 0;
+  world.farmerBeat = 0;
+  world.scorePop = 0;
+  world.trailClock = 0;
+  resetParticles(world.particles);
   setBanner(world, 'RUN!', 'The feast is at the far end', PALETTE.gold, 2.2);
   resetTurkey(world.turkey);
   resetFarmer(world.farmer);
@@ -61,8 +76,14 @@ export function finishRun(world, outcome) {
   world.screen = 'end';
   if (outcome === 'escaped') {
     world.score += world.lives * 200 + world.corns * 25;
+    emitGold(world.particles, world.random, world.turkey.x, world.turkey.y - 40);
+    emit(world.particles, world.random, {
+      x: world.turkey.x, y: world.turkey.y - 30, count: 34, speed: 280, life: 1.5,
+      size: 8, gravity: 180, colors: ['#f3bd57', '#e97835', '#7d9365', '#fff2d4'], kind: 'dust'
+    });
     setBanner(world, 'FREEDOM!', 'Nobody is having turkey tonight', PALETTE.gold, 3);
   } else {
+    emitFeathers(world.particles, world.random, world.turkey.x, world.turkey.y - 20);
     setBanner(world, 'CAUGHT!', 'The table is set', PALETTE.alert, 3);
   }
 }
@@ -73,13 +94,26 @@ export function updateWorld(world, input, dt) {
   world.flash = Math.max(0, world.flash - dt * 2.6);
   world.shake = Math.max(0, world.shake - dt * 2.4);
   world.farmerPressure = Math.max(0, world.farmerPressure - dt);
+  world.farmerBeat = Math.max(0, world.farmerBeat - dt);
+  world.scorePop = Math.max(0, world.scorePop - dt * 2.4);
   world.banner.timer = Math.max(0, world.banner.timer - dt);
+  world.power.golden = Math.max(0, world.power.golden - dt);
+  world.power.decoyCooldown = Math.max(0, world.power.decoyCooldown - dt);
+  world.trailClock -= dt;
+  if (!world.tutorial.dismissed && (world.elapsed > TUNING.tutorialTime || Object.keys(world.tutorial.used).length >= 3)) {
+    world.tutorial.dismissed = true;
+  }
+  updateParticles(world.particles, dt);
+  for (let index = world.decoys.length - 1; index >= 0; index -= 1) {
+    world.decoys[index].life -= dt;
+    if (world.decoys[index].life <= 0) world.decoys.splice(index, 1);
+  }
 
   world.speed = Math.min(TUNING.maxSpeed, TUNING.baseSpeed + world.progress * TUNING.speedGain);
   world.scroll = TUNING.scrollBase + world.progress * TUNING.scrollGain;
   world.distance += world.speed * dt;
   world.progress = Math.min(1, world.distance / TUNING.finishDistance);
-  world.score += world.speed * dt * TUNING.scorePerMeter;
+  world.score += world.speed * dt * TUNING.scorePerMeter * (world.power.golden > 0 ? TUNING.goldenMultiplier : 1);
 
   const nextStage = stageAt(world.distance);
   const nextIndex = STAGES.indexOf(nextStage);
@@ -94,8 +128,36 @@ export function updateWorld(world, input, dt) {
   Object.assign(events, updateHazards(world.hazards, world, world.turkey, dt));
   Object.assign(events, updateFarmer(world.farmer, world.turkey, world, dt));
 
-  if (events.hide) setBanner(world, 'HIDDEN!', 'The farmer lost your trail', PALETTE.sage, 1.5);
+  if ((world.turkey.dashTimer > 0 || world.power.golden > 0) && world.trailClock <= 0) {
+    world.trailClock = 0.045;
+    emit(world.particles, world.random, {
+      x: world.turkey.x - 34, y: world.turkey.y + (world.random() - 0.5) * 60,
+      count: 2, speed: 70, angle: Math.PI, spread: 0.8, life: 0.42, size: 5,
+      colors: world.power.golden > 0 ? ['#f3bd57', '#ffe08a'] : ['#fff2d4', '#e97835'],
+      kind: 'streak', gravity: 30, drag: 2.4
+    });
+  }
+
+  if (events.hide) {
+    emit(world.particles, world.random, {
+      x: world.turkey.x - 14, y: world.turkey.y + 40, count: 12, speed: 110,
+      life: 0.7, size: 9, kind: 'dust', colors: ['#d8a24a', '#f6dfb2'], gravity: -30
+    });
+    setBanner(world, 'HIDDEN!', 'The farmer lost your trail', PALETTE.sage, 1.5);
+  }
   if (events.dash) setBanner(world, 'GOBBLE SPRINT!', 'Put distance between you and the net', PALETTE.gold, 1.3);
+  if (events.decoy) {
+    setBanner(world, 'DECOY DROPPED!', 'The farmer is chasing a fake bird', PALETTE.sage, 1.7);
+    emit(world.particles, world.random, {
+      x: world.turkey.x - 40, y: world.turkey.y, count: 14, speed: 140, life: 0.65,
+      size: 6, colors: ['#fff2d4', '#7d9365'], kind: 'spark'
+    });
+  }
+  if (events.golden) {
+    world.score += 120;
+    world.scorePop = 1;
+    setBanner(world, 'GOLDEN CORN!', 'Double score for a few seconds', PALETTE.gold, 1.9);
+  }
   if (events.spot) {
     world.shake = Math.max(world.shake, 0.45);
     setBanner(world, 'SPOTTED!', 'Run, hide, or lose a feather', PALETTE.alert, 1.8);
@@ -110,16 +172,30 @@ export function updateWorld(world, input, dt) {
     world.farmerPressure = 2.2;
     world.flash = 0.75;
     world.shake = 1;
+    world.hitStop = TUNING.hitStop;
+    emitFeathers(world.particles, world.random, world.turkey.x, world.turkey.y - 12);
     setBanner(world, 'FEATHER RUFFLED!', 'The farmer heard that', PALETTE.alert, 1.6);
   }
   if (events.collect) {
     world.corns += 1;
-    world.score += TUNING.cornScore;
+    world.score += TUNING.cornScore * (world.power.golden > 0 ? TUNING.goldenMultiplier : 1);
+    world.scorePop = 1;
   }
   if (events.near) {
     world.nearMisses += 1;
     world.score += TUNING.nearScore;
+    emit(world.particles, world.random, {
+      x: world.turkey.x - 40, y: world.turkey.y, count: 5, speed: 130, angle: Math.PI,
+      spread: 1.2, life: 0.35, size: 5, colors: ['#fff2d4'], kind: 'streak'
+    });
   }
+  if (events.heartbeat && world.farmerBeat <= 0) {
+    world.farmerBeat = 0.72;
+  }
+  if (events.panPass) emit(world.particles, world.random, {
+    x: 1330, y: 500, count: 5, speed: 80, life: 0.5, size: 5,
+    colors: ['#c7d3d3'], kind: 'spark'
+  });
 
   if (world.distance >= TUNING.finishDistance) {
     events.escaped = true;

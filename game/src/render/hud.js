@@ -1,10 +1,24 @@
 import { PALETTE, STAGES, TUNING } from '../config.js';
+import { easeOutBack, pulse } from '../tween.js';
 import { featherIcon, label, panel, roundedRect } from './draw-utils.js';
+import { drawCoach } from './coach.js';
 
 function drawScorePanel(ctx, world) {
   panel(ctx, 24, 18, 232, 78, 'rgba(43,26,32,0.85)', PALETTE.gold, 14);
   label(ctx, 'SCORE', 42, 39, 14, PALETTE.gold, 800);
-  label(ctx, String(Math.floor(world.score)).padStart(5, '0'), 42, 70, 32, PALETTE.cream, 900);
+  const pop = 1 + world.scorePop * 0.14;
+  ctx.save();
+  ctx.translate(42, 70);
+  ctx.scale(pop, pop);
+  label(ctx, String(Math.floor(world.score)).padStart(5, '0'), 0, 0, 32, PALETTE.cream, 900);
+  ctx.restore();
+  if (world.power.golden > 0) {
+    const width = 232 * Math.min(1, world.power.golden / TUNING.goldenDuration);
+    panel(ctx, 24, 102, 232, 26, 'rgba(243,189,87,0.92)', PALETTE.cream, 8);
+    label(ctx, 'GOLDEN 2x', 140, 115, 15, PALETTE.ink, 900, 'center');
+    ctx.fillStyle = 'rgba(43,26,32,0.75)';
+    ctx.fillRect(26, 124, 228 * (1 - width / 232), 2);
+  }
 }
 
 function drawProgressPanel(ctx, world) {
@@ -54,26 +68,26 @@ function drawStatusPanel(ctx, world, clock, audioEnabled) {
   label(ctx, audioEnabled ? 'M' : 'X', 1235, 65, 18, audioEnabled ? PALETTE.sage : PALETTE.alert, 900, 'center');
 }
 
+function drawMeter(ctx, x, y, progress, color) {
+  roundedRect(ctx, x, y, 126, 10, 5);
+  ctx.fillStyle = '#2b1a20';
+  ctx.fill();
+  roundedRect(ctx, x + 2, y + 2, Math.max(3, 122 * Math.max(0, Math.min(1, progress))), 6, 3);
+  ctx.fillStyle = color;
+  ctx.fill();
+}
+
 function drawAbilityPanel(ctx, world) {
-  panel(ctx, 24, 636, 372, 62, 'rgba(43,26,32,0.82)', 'rgba(243,189,87,0.6)', 12);
-  const hideReady = 1 - world.turkey.hideCooldown / TUNING.hideCooldown;
-  const dashReady = 1 - world.turkey.dashCooldown / TUNING.dashCooldown;
+  panel(ctx, 24, 636, 526, 62, 'rgba(43,26,32,0.86)', 'rgba(243,189,87,0.6)', 12);
   label(ctx, 'SPACE', 42, 656, 14, PALETTE.gold, 900);
   label(ctx, world.turkey.hidden ? 'HIDDEN' : 'HIDE', 112, 656, 15, PALETTE.cream, 800);
-  roundedRect(ctx, 42, 674, 130, 10, 5);
-  ctx.fillStyle = '#2b1a20';
-  ctx.fill();
-  roundedRect(ctx, 44, 676, Math.max(3, 126 * Math.max(0, hideReady)), 6, 3);
-  ctx.fillStyle = PALETTE.sage;
-  ctx.fill();
+  drawMeter(ctx, 42, 674, 1 - world.turkey.hideCooldown / TUNING.hideCooldown, PALETTE.sage);
   label(ctx, 'SHIFT', 196, 656, 14, PALETTE.gold, 900);
   label(ctx, 'DASH', 266, 656, 15, PALETTE.cream, 800);
-  roundedRect(ctx, 196, 674, 130, 10, 5);
-  ctx.fillStyle = '#2b1a20';
-  ctx.fill();
-  roundedRect(ctx, 198, 676, Math.max(3, 126 * Math.max(0, dashReady)), 6, 3);
-  ctx.fillStyle = PALETTE.pumpkin;
-  ctx.fill();
+  drawMeter(ctx, 196, 674, 1 - world.turkey.dashCooldown / TUNING.dashCooldown, PALETTE.pumpkin);
+  label(ctx, 'F', 350, 656, 14, PALETTE.gold, 900);
+  label(ctx, world.decoys.length ? 'DECOY OUT' : 'DECOY', 393, 656, 15, PALETTE.cream, 800);
+  drawMeter(ctx, 350, 674, 1 - world.power.decoyCooldown / TUNING.decoyCooldown, PALETTE.steel);
 }
 
 function drawControlHint(ctx) {
@@ -85,11 +99,15 @@ function drawControlHint(ctx) {
 function drawBanner(ctx, world, clock) {
   if (world.banner.timer <= 0) return;
   const fade = Math.min(1, world.banner.timer / 0.3);
+  const enter = easeOutBack(1 - world.banner.timer / Math.min(0.35, world.banner.duration));
   const width = 520;
   const x = (1280 - width) / 2;
   const y = 122 + Math.sin(clock * 6) * 2;
   ctx.save();
   ctx.globalAlpha = fade;
+  ctx.translate(640, y + 37);
+  ctx.scale(0.8 + enter * 0.2, 0.8 + enter * 0.2);
+  ctx.translate(-640, -(y + 37));
   panel(ctx, x, y, width, 74, 'rgba(43,26,32,0.9)', world.banner.color, 12);
   label(ctx, world.banner.text, 640, y + 27, 31, world.banner.color, 900, 'center', 'Georgia, serif');
   if (world.banner.sub) label(ctx, world.banner.sub, 640, y + 55, 14, PALETTE.cream, 700, 'center');
@@ -97,9 +115,20 @@ function drawBanner(ctx, world, clock) {
 }
 
 function drawWarnings(ctx, world, clock) {
+  if (world.farmerBeat > 0) {
+    const beat = Math.sin((1 - world.farmerBeat / 0.72) * Math.PI);
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, beat) * 0.3;
+    const pulseGlow = ctx.createRadialGradient(640, 360, 240, 640, 360, 760);
+    pulseGlow.addColorStop(0, 'rgba(255,93,83,0)');
+    pulseGlow.addColorStop(1, 'rgba(255,93,83,1)');
+    ctx.fillStyle = pulseGlow;
+    ctx.fillRect(0, 0, 1280, 720);
+    ctx.restore();
+  }
   if (world.spotted > 0.25) {
     ctx.save();
-    ctx.globalAlpha = world.spotted * 0.34;
+    ctx.globalAlpha = world.spotted * (0.3 + pulse(clock, 7, 0.05));
     const glow = ctx.createRadialGradient(640, 360, 220, 640, 360, 780);
     glow.addColorStop(0, 'rgba(255,93,83,0)');
     glow.addColorStop(1, 'rgba(255,93,83,1)');
@@ -139,4 +168,5 @@ export function drawHud(ctx, world, clock, audioEnabled) {
   drawControlHint(ctx);
   drawWarnings(ctx, world, clock);
   drawBanner(ctx, world, clock);
+  drawCoach(ctx, world, clock);
 }

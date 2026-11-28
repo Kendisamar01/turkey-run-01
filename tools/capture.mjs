@@ -25,8 +25,11 @@ const browser = await puppeteer.launch({
 
 try {
   const page = await browser.newPage();
-  page.on('pageerror', (error) => console.error(`page error: ${error.message}`));
-  await page.setViewport({ width: 1280, height: 720, deviceScaleFactor: 1 });
+  const problems = [];
+  page.on('pageerror', (error) => problems.push(`page error: ${error.message}`));
+  page.on('console', (message) => { if (message.type() === 'error') problems.push(`console: ${message.text()}`); });
+  page.on('requestfailed', (request) => problems.push(`request: ${request.url()}`));
+  await page.setViewport({ width: 1280, height: 800, deviceScaleFactor: 1 });
   for (const shot of shots) {
     await page.goto(`http://127.0.0.1:${port}/${shot.query}`, { waitUntil: 'networkidle0' });
     await page.waitForFunction(() => window.__shotReady === true, { timeout: 15000 });
@@ -36,6 +39,7 @@ try {
     await page.screenshot({ path, type: 'jpeg', quality: 88 });
     console.log(path);
   }
+  if (problems.length) throw new Error(`capture problems: ${problems.join(' | ')}`);
 } finally {
   await browser.close();
 }

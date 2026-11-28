@@ -17,6 +17,7 @@ export function createInput(canvas, toLogical) {
       ArrowDown: 'down', KeyS: 'down',
       Space: 'hide',
       ShiftLeft: 'dash', ShiftRight: 'dash',
+      KeyF: 'decoy', KeyE: 'decoy',
       Enter: 'confirm', NumpadEnter: 'confirm',
       Escape: 'pause', KeyP: 'pause',
       KeyR: 'restart', KeyM: 'mute'
@@ -81,6 +82,7 @@ export function createInput(canvas, toLogical) {
 
   return {
     pointer,
+    tap(action) { pressed.add(action); },
     isHeld(action) { return held.has(action); },
     consume(action) {
       if (!pressed.has(action)) return false;

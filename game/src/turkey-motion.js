@@ -46,13 +46,27 @@ export function updateTurkey(turkey, input, world, dt) {
   if (input.consume('hide') && turkey.hideCooldown <= 0 && !turkey.hidden) {
     turkey.hidden = true;
     turkey.hideTimer = isBesideCover(world, turkey) ? TUNING.hideDuration * 1.35 : TUNING.hideDuration;
+    world.tutorial.used.hide = true;
     events.hide = true;
   }
 
   if (input.consume('dash') && turkey.dashCooldown <= 0 && !turkey.hidden) {
     turkey.dashTimer = TUNING.dashDuration;
     turkey.dashCooldown = TUNING.dashCooldown;
+    world.tutorial.used.dash = true;
     events.dash = true;
+  }
+
+  if (input.consume('decoy') && world.power.decoyCooldown <= 0 && world.decoys.length < 2) {
+    world.power.decoyCooldown = TUNING.decoyCooldown;
+    world.decoys.push({
+      x: turkey.x - 62,
+      y: turkey.y,
+      life: TUNING.decoyLife,
+      phase: world.random() * Math.PI * 2
+    });
+    world.tutorial.used.decoy = true;
+    events.decoy = true;
   }
 
   let directionX = 0;
@@ -68,6 +82,8 @@ export function updateTurkey(turkey, input, world, dt) {
     if (input.pointer.y < turkey.y - 18) directionY = -1;
     else if (input.pointer.y > turkey.y + 18) directionY = 1;
   }
+
+  if (directionX !== 0 || directionY !== 0) world.tutorial.used.move = true;
 
   const slow = turkey.hidden ? 0.32 : 1;
   const boost = turkey.dashTimer > 0 ? 1.75 : 1;

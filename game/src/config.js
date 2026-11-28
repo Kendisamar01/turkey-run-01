@@ -17,7 +17,10 @@ export const PALETTE = Object.freeze({
   copper: '#b86b3c',
   steel: '#c7d3d3',
   shadow: 'rgba(43, 26, 32, 0.28)',
-  alert: '#ff5d53'
+  alert: '#ff5d53',
+  steam: '#d9ece8',
+  spotlight: '#ffe8a4',
+  emberLight: '#ffb56b'
 });
 
 export const TUNING = Object.freeze({
@@ -53,13 +56,28 @@ export const TUNING = Object.freeze({
   farmerCatch: 58,
   scorePerMeter: 12,
   cornScore: 75,
-  nearScore: 25
+  nearScore: 25,
+  decoyCooldown: 7.2,
+  decoyLife: 2.8,
+  decoyLureRange: 520,
+  goldenDuration: 6.5,
+  goldenMultiplier: 2,
+  panSpeed: 210,
+  steamWarn: 0.85,
+  steamActive: 1.05,
+  steamCycle: 3.1,
+  steamHeight: 240,
+  tutorialTime: 16,
+  hitStop: 0.055,
+  maxParticles: 190,
+  portraitZoom: 1.9,
+  heartbeatRange: 250
 });
 
 export const STAGES = Object.freeze([
-  Object.freeze({ id: 'farmyard', name: 'FARMYARD', from: 0, to: 300, blurb: 'The cornfield is behind you' }),
-  Object.freeze({ id: 'barnyard', name: 'BARNYARD', from: 300, to: 600, blurb: 'Knives in the rafters' }),
-  Object.freeze({ id: 'kitchen', name: 'THE KITCHEN', from: 600, to: 900, blurb: 'Ovens ahead. Do not become dinner.' })
+  Object.freeze({ id: 'farmyard', name: 'FARMYARD', from: 0, to: 300, blurb: 'Grab golden corn · F drops a decoy' }),
+  Object.freeze({ id: 'barnyard', name: 'BARNYARD', from: 300, to: 600, blurb: 'Pans fly low · hide in the straw' }),
+  Object.freeze({ id: 'kitchen', name: 'THE KITCHEN', from: 600, to: 900, blurb: 'Steam erupts · ovens and knives ahead' })
 ]);
 
 export const BUTTONS = Object.freeze({

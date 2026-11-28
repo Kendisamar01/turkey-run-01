@@ -3,7 +3,23 @@ export function createAudio() {
   let master = null;
   let musicTimer = 0;
   let musicStep = 0;
+  let tempo = 235;
+  let mood = 0;
   let enabled = true;
+  const scores = [
+    {
+      melody: [523, 659, 784, 659, 587, 494, 440, 494, 523, 659, 880, 784, 659, 587, 523, 392],
+      bass: [131, 147, 165, 147]
+    },
+    {
+      melody: [440, 523, 587, 523, 392, 440, 494, 440, 587, 659, 784, 659, 523, 494, 440, 392],
+      bass: [110, 131, 147, 131]
+    },
+    {
+      melody: [392, 466, 523, 466, 349, 392, 440, 392, 523, 587, 698, 587, 466, 440, 392, 311],
+      bass: [98, 110, 131, 110]
+    }
+  ];
 
   function unlock() {
     if (!context) {
@@ -104,26 +120,55 @@ export function createAudio() {
       tone(330, 0.24, 'sawtooth', 0.16, 250);
       tone(247, 0.28, 'sawtooth', 0.16, 180, 0.2);
       tone(165, 0.48, 'triangle', 0.16, 90, 0.43);
+    } else if (name === 'decoy') {
+      tone(720, 0.09, 'square', 0.1, 460);
+      tone(480, 0.13, 'triangle', 0.1, 260, 0.08);
+      hiss(0.12, 0.05, 1300, 0.05);
+    } else if (name === 'decoySeen') {
+      tone(330, 0.13, 'sawtooth', 0.1, 440);
+      tone(392, 0.15, 'sawtooth', 0.09, 330, 0.12);
+    } else if (name === 'golden') {
+      [784, 988, 1175, 1568].forEach((note, index) => tone(note, 0.22, 'sine', 0.12, null, index * 0.07));
+    } else if (name === 'pan') {
+      tone(1450, 0.2, 'triangle', 0.1, 760);
+      tone(740, 0.14, 'square', 0.06, 520, 0.03);
+    } else if (name === 'steam') {
+      hiss(0.5, 0.1, 3000);
+      tone(180, 0.4, 'sine', 0.07, 90);
+    } else if (name === 'heartbeat') {
+      tone(72, 0.11, 'sine', 0.12, 48);
+      tone(64, 0.09, 'sine', 0.08, 44, 0.16);
     }
   }
 
   function scheduleMusic() {
-    const melody = [523, 659, 784, 659, 587, 494, 440, 494, 523, 659, 880, 784, 659, 587, 523, 392];
-    const bass = [131, 147, 165, 147];
-    const note = melody[musicStep % melody.length];
+    const score = scores[mood];
+    const note = score.melody[musicStep % score.melody.length];
     tone(note, 0.2, 'triangle', 0.055, note * 1.01);
     if (musicStep % 4 === 0) {
-      tone(bass[(musicStep / 4) % bass.length], 0.38, 'sine', 0.07);
+      tone(score.bass[Math.floor(musicStep / 4) % score.bass.length], 0.38, 'sine', 0.07);
       hiss(0.06, 0.018, 5200);
     }
     if (musicStep % 2 === 1) hiss(0.035, 0.012, 7200);
     musicStep += 1;
   }
 
+  function setMood(stageIndex, danger) {
+    const nextMood = Math.max(0, Math.min(scores.length - 1, stageIndex));
+    const nextTempo = danger > 0.62 ? 168 : nextMood === 2 ? 212 : 235;
+    if (nextMood === mood && nextTempo === tempo) return;
+    mood = nextMood;
+    tempo = nextTempo;
+    if (musicTimer) {
+      window.clearInterval(musicTimer);
+      musicTimer = window.setInterval(scheduleMusic, tempo);
+    }
+  }
+
   function startMusic() {
     unlock();
     if (musicTimer) return;
-    musicTimer = window.setInterval(scheduleMusic, 235);
+    musicTimer = window.setInterval(scheduleMusic, tempo);
   }
 
   function stopMusic() {
@@ -143,6 +188,7 @@ export function createAudio() {
     play,
     startMusic,
     stopMusic,
+    setMood,
     toggle,
     isEnabled() { return enabled; }
   };

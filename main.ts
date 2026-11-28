@@ -1,13 +1,44 @@
-import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier } from './vendor/makefun-game.ts';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const out = process.env.MAKEFUN_OUTPUT_DIR || '/output';
+const requiredGameFiles = [
+  'index.html',
+  'style.css',
+  'src/main.js',
+  'src/world.js',
+  'src/hazards.js',
+  'src/renderer.js',
+  'src/render/new-props.js',
+  'src/render/particles.js',
+  'src/render/mobile.js'
+];
+const requiredShots = [
+  '01-kitchen-chase.jpg',
+  '02-title-screen.jpg',
+  '03-farmyard-run.jpg',
+  '04-escaped-end.jpg'
+];
 
 if (!existsSync(join(here, 'game'))) throw new Error('game/ is missing');
 if (!existsSync(join(here, 'screenshots'))) throw new Error('screenshots/ is missing');
+for (const relativePath of requiredGameFiles) {
+  const target = join(here, 'game', relativePath);
+  if (!existsSync(target)) throw new Error(`game/${relativePath} is missing`);
+  if (statSync(target).size === 0) throw new Error(`game/${relativePath} is empty`);
+}
+for (const shot of requiredShots) {
+  const target = join(here, 'screenshots', shot);
+  if (!existsSync(target)) throw new Error(`screenshots/${shot} is missing`);
+  if (statSync(target).size < 4096) throw new Error(`screenshots/${shot} is too small`);
+}
+const entrySource = readFileSync(join(here, 'game', 'src', 'main.js'), 'utf8');
+if (!entrySource.includes('__gameDebug') || !entrySource.includes('decoy')) {
+  throw new Error('game/src/main.js is missing the decoy debug entrypoint');
+}
 
 mkdirSync(out, { recursive: true });
 rmSync(join(out, 'game'), { recursive: true, force: true });

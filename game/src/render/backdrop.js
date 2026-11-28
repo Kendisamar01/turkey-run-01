@@ -1,4 +1,5 @@
 import { VIEW, PALETTE, stageAt } from '../config.js';
+import { pulse } from '../tween.js';
 import { leaf, roundedRect } from './draw-utils.js';
 
 function drawSun(ctx, x, y) {
@@ -201,7 +202,6 @@ function drawFarmyard(ctx, world, clock) {
     ctx.fillRect(x, 636 + (i % 5) * 13, 16, 5);
   }
   drawFallingLeaves(ctx, clock, 17);
-  if (world.stageIndex === 1) drawBarnyardBeams(ctx, clock);
 }
 
 function drawKitchenTiles(ctx, scroll) {
@@ -361,8 +361,102 @@ function drawKitchen(ctx, world, clock) {
   drawFallingLeaves(ctx, clock, 7);
 }
 
+function drawHayStack(ctx, x, y, scale) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+  ctx.fillStyle = '#b88642';
+  roundedRect(ctx, -86, -70, 172, 92, 42);
+  ctx.fill();
+  ctx.strokeStyle = '#7d5a30';
+  ctx.lineWidth = 4;
+  for (let index = -2; index <= 2; index += 1) {
+    ctx.beginPath();
+    ctx.moveTo(-76, index * 16);
+    ctx.quadraticCurveTo(0, index * 16 - 12, 76, index * 16);
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#d8a24a';
+  ctx.beginPath();
+  ctx.ellipse(0, -62, 72, 20, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawBarnyard(ctx, world, clock) {
+  const scroll = world.distance * 7;
+  const wall = ctx.createLinearGradient(0, 0, 0, VIEW.height);
+  wall.addColorStop(0, '#3a2431');
+  wall.addColorStop(0.48, '#6f433c');
+  wall.addColorStop(1, '#a26743');
+  ctx.fillStyle = wall;
+  ctx.fillRect(0, 0, VIEW.width, VIEW.height);
+
+  ctx.fillStyle = '#3c2930';
+  ctx.fillRect(0, 0, VIEW.width, 92);
+  for (let x = -30; x < VIEW.width + 60; x += 180) {
+    ctx.fillStyle = '#573a35';
+    ctx.fillRect(x, 82, 34, 520);
+    ctx.strokeStyle = '#2b1a20';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(x + 17, 88);
+    ctx.lineTo(x + 17, 602);
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#4b3032';
+  ctx.fillRect(0, 600, VIEW.width, 120);
+
+  const beamOffset = -((scroll * 0.16) % 260);
+  for (let x = beamOffset - 260; x < VIEW.width + 260; x += 260) {
+    ctx.fillStyle = '#2b1a20';
+    ctx.fillRect(x, 92, 26, 514);
+    ctx.beginPath();
+    ctx.moveTo(x - 42, 92);
+    ctx.lineTo(x + 68, 92);
+    ctx.lineTo(x + 26, 158);
+    ctx.lineTo(x - 14, 158);
+    ctx.closePath();
+    ctx.fill();
+    const glow = ctx.createLinearGradient(x + 26, 130, x + 26, 590);
+    glow.addColorStop(0, `rgba(255,208,118,${0.18 + pulse(clock + x, 3, 0.04)})`);
+    glow.addColorStop(1, 'rgba(255,208,118,0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.moveTo(x + 6, 130);
+    ctx.lineTo(x + 48, 130);
+    ctx.lineTo(x + 190, 600);
+    ctx.lineTo(x - 132, 600);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#f3bd57';
+    ctx.beginPath();
+    ctx.arc(x + 27, 124, 7 + Math.sin(clock * 3 + x) * 1.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  const hayOffset = -((scroll * 0.55) % 520);
+  for (let x = hayOffset - 520; x < VIEW.width + 260; x += 520) {
+    drawHayStack(ctx, x + 120, 592, 1.15);
+    drawHayStack(ctx, x + 450, 620, 0.82);
+  }
+
+  for (let index = 0; index < 24; index += 1) {
+    const x = ((index * 167 + clock * 12) % 1380 + 1380) % 1380 - 50;
+    const y = ((index * 91 + clock * (18 + (index % 4) * 5)) % 640 + 640) % 640 + 20;
+    ctx.globalAlpha = 0.14 + (index % 3) * 0.06;
+    ctx.fillStyle = '#fff2d4';
+    ctx.beginPath();
+    ctx.arc(x, y, 2.5 + (index % 3), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  drawFallingLeaves(ctx, clock, 11);
+}
+
 export function drawBackdrop(ctx, world, clock) {
   const stage = stageAt(world.distance);
   if (stage.id === 'kitchen') drawKitchen(ctx, world, clock);
+  else if (stage.id === 'barnyard') drawBarnyard(ctx, world, clock);
   else drawFarmyard(ctx, world, clock);
 }

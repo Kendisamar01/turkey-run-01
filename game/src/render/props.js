@@ -1,5 +1,6 @@
 import { PALETTE } from '../config.js';
 import { panel, label, roundedRect } from './draw-utils.js';
+import { drawDecoy, drawGoldenCorn, drawPan, drawSteam } from './new-props.js';
 
 function drawHayBale(ctx, item, clock) {
   ctx.save();
@@ -232,5 +233,12 @@ export function drawActiveProps(ctx, items, clock) {
     else if (item.type === 'pie') drawPie(ctx, item);
     else if (item.type === 'rake') drawRake(ctx, item);
     else if (item.type === 'corn') drawCorn(ctx, item, clock);
+    else if (item.type === 'goldencorn') drawGoldenCorn(ctx, item, clock);
+    else if (item.type === 'pan') drawPan(ctx, item, clock);
+    else if (item.type === 'steam') drawSteam(ctx, item, clock);
   }
+}
+
+export function drawDecoys(ctx, decoys, clock) {
+  for (const decoy of decoys) drawDecoy(ctx, decoy, clock);
 }

@@ -28,7 +28,7 @@ let announcedScreen = '';
 function announce(screen) {
   const messages = {
     title: 'Title screen. Press Enter or click to start the turkey escape.',
-    play: 'Running. Dodge the farmer, knives and ovens. Space hides, Shift dashes.',
+    play: 'Running. Dodge the farmer, knives and ovens. Space hides, Shift dashes, F drops a decoy.',
     paused: 'Paused. Press P or click to continue.',
     end: world.outcome === 'escaped' ? 'Escaped. Press R to run again.' : 'Caught. Press R to run again.'
   };
@@ -41,6 +41,7 @@ function startRun() {
   world.best = best;
   audio.unlock();
   audio.play('button');
+  audio.setMood(0, 0);
   audio.startMusic();
 }
 
@@ -52,9 +53,34 @@ function saveBest() {
   try { window.localStorage.setItem(BEST_KEY, String(best)); } catch { best = best; }
 }
 
+window.__gameDebug = () => ({
+  screen: world.screen,
+  distance: Math.floor(world.distance),
+  score: Math.floor(world.score),
+  lives: world.lives,
+  stage: world.stage.id,
+  farmer: { x: Math.floor(world.farmer.x), state: world.farmer.state },
+  turkey: { x: Math.floor(world.turkey.x), y: Math.floor(world.turkey.y) },
+  decoys: world.decoys.length,
+  golden: Number(world.power.golden.toFixed(2)),
+  particles: world.particles.items.length,
+  cooldowns: {
+    hide: Number(world.turkey.hideCooldown.toFixed(2)),
+    dash: Number(world.turkey.dashCooldown.toFixed(2)),
+    decoy: Number(world.power.decoyCooldown.toFixed(2))
+  },
+  tutorial: { ...world.tutorial.used }
+});
+
 function handleEvents(events) {
   if (events.hide) audio.play('hide');
   if (events.dash) audio.play('dash');
+  if (events.decoy) audio.play('decoy');
+  if (events.decoySeen) audio.play('decoySeen');
+  if (events.golden) audio.play('golden');
+  if (events.panPass) audio.play('pan');
+  if (events.steamAlert) audio.play('steam');
+  if (events.heartbeat) audio.play('heartbeat');
   if (events.spot) audio.play('spot');
   if (events.corner) audio.play('spot');
   if (events.hit) audio.play('hit');
@@ -81,6 +107,25 @@ function handleMenus() {
     setBanner(world, enabled ? 'SOUND ON' : 'SOUND OFF', '', enabled ? '#7d9365' : '#f3bd57', 1.2);
     if (enabled) audio.startMusic();
   }
+  if (world.screen === 'play') {
+    if (input.consumeClick()) {
+      const action = renderer.mobileButtonAt(input.pointer);
+      if (action === 'pause') {
+        world.screen = 'paused';
+        audio.play('button');
+        return;
+      }
+      if (action) {
+        input.tap(action);
+        input.pointer.down = false;
+      }
+    }
+    if (input.consume('pause')) {
+      world.screen = 'paused';
+      audio.play('button');
+    }
+    return;
+  }
   const confirm = input.consume('confirm') || input.consumeClick();
   if (world.screen === 'title') {
     if (confirm) startRun();
@@ -93,9 +138,6 @@ function handleMenus() {
     } else if (input.consume('restart')) {
       startRun();
     }
-  } else if (input.consume('pause')) {
-    world.screen = 'paused';
-    audio.play('button');
   }
 }
 
@@ -107,13 +149,18 @@ function frame(now) {
     clock += delta;
     handleMenus();
     if (world.screen === 'play') {
-      accumulator += delta;
-      let steps = 0;
-      while (accumulator >= TUNING.step && steps < 5 && world.screen === 'play') {
-        const events = updateWorld(world, input, TUNING.step);
-        handleEvents(events);
-        accumulator -= TUNING.step;
-        steps += 1;
+      audio.setMood(world.stageIndex, world.spotted);
+      if (world.hitStop > 0) {
+        world.hitStop = Math.max(0, world.hitStop - delta);
+      } else {
+        accumulator += delta;
+        let steps = 0;
+        while (accumulator >= TUNING.step && steps < 5 && world.screen === 'play') {
+          const events = updateWorld(world, input, TUNING.step);
+          handleEvents(events);
+          accumulator -= TUNING.step;
+          steps += 1;
+        }
       }
     } else {
       accumulator = 0;
