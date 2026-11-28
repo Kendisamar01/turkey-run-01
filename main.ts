@@ -27,6 +27,7 @@ const requiredGameFiles = [
   'src/render/props.js',
   'src/render/new-props.js',
   'src/render/particles.js',
+  'src/render/effects.js',
   'src/render/coach.js',
   'src/render/hud.js',
   'src/render/mobile.js',
@@ -52,8 +53,8 @@ for (const shot of requiredShots) {
   if (statSync(target).size < 4096) throw new Error(`screenshots/${shot} is too small`);
 }
 const entrySource = readFileSync(join(here, 'game', 'src', 'main.js'), 'utf8');
-if (!entrySource.includes('__gameDebug') || !entrySource.includes('decoy')) {
-  throw new Error('game/src/main.js is missing the decoy debug entrypoint');
+if (!entrySource.includes('__gameDebug') || !entrySource.includes('decoy') || !entrySource.includes('chain')) {
+  throw new Error('game/src/main.js is missing the debug entrypoint');
 }
 
 mkdirSync(out, { recursive: true });

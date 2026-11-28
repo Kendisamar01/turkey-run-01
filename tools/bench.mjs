@@ -1,0 +1,115 @@
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const puppeteer = require('/workspace/node_modules/puppeteer');
+const base = `http://127.0.0.1:${process.env.CAPTURE_PORT || '8123'}`;
+const trials = Number(process.env.TRIALS || 3);
+const speed = Number(process.env.SPEED || 5);
+const targetScore = Number(process.env.TARGET_SCORE || 917);
+
+const browser = await puppeteer.launch({
+  headless: true,
+  executablePath: '/workspace/cph3/.cache/puppeteer/chrome-headless-shell/linux-158.0.8127.88/chrome-headless-shell-linux64/chrome-headless-shell',
+  args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--hide-scrollbars', '--mute-audio'],
+  env: { ...process.env, LD_LIBRARY_PATH: '/workspace/chrome-libs:/workspace/chrome-libs/gbm' }
+});
+
+const problems = [];
+try {
+  const page = await browser.newPage();
+  page.on('console', (message) => {
+    if (message.type() === 'error') problems.push(`console: ${message.text()}`);
+  });
+  page.on('pageerror', (error) => problems.push(`page: ${error.message}`));
+  await page.evaluateOnNewDocument((factor) => {
+    const nativeRaf = window.requestAnimationFrame.bind(window);
+    let virtual = 0;
+    Object.defineProperty(performance, 'now', { value: () => virtual, configurable: true });
+    window.requestAnimationFrame = (callback) => nativeRaf(() => {
+      virtual += Math.round(1000 / 60 * factor);
+      callback(virtual);
+    });
+  }, speed);
+  await page.setViewport({ width: 1280, height: 800 });
+  const results = [];
+  for (let trial = 0; trial < trials; trial += 1) {
+    await page.goto(`${base}/`, { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => window.__shotReady === true, { timeout: 15000 });
+    await page.keyboard.press('Enter');
+    await page.evaluate(async (goal) => {
+      const key = (type, code) => window.dispatchEvent(new KeyboardEvent(type, { code, bubbles: true }));
+      const held = new Set();
+      const hold = (code, on) => {
+        if (on && !held.has(code)) { held.add(code); key('keydown', code); }
+        if (!on && held.has(code)) { held.delete(code); key('keyup', code); }
+      };
+      const tap = (code) => { key('keydown', code); key('keyup', code); };
+      const danger = { knife: 52, pan: 62, oven: 92, roller: 56, pie: 40, rake: 58 };
+      const lanes = [340, 390, 440, 490, 540, 590, 640, 660];
+      const started = performance.now();
+      let tick = 0;
+      while (performance.now() - started < 150000) {
+        const d = window.__gameDebug();
+        if (d.screen === 'end') break;
+        if (d.screen !== 'play') { await new Promise((r) => setTimeout(r, 20)); continue; }
+        tick += 1;
+        const preferred = 520 + Math.sin(tick * 0.018) * 55;
+        let bestY = preferred;
+        let bestCost = Infinity;
+        for (const lane of lanes) {
+          let cost = Math.abs(lane - preferred) * 0.1;
+          for (const item of d.hazards) {
+            const ahead = item.x - d.turkey.x;
+            if (ahead < -40 || ahead > 720 || item.spent || item.hit) continue;
+            const proximity = 1 - Math.min(1, Math.max(0, ahead) / 720);
+            if (item.type === 'steam') {
+              if (!item.active && ahead < 520) cost += 2.4 * proximity;
+              if (item.active && lane > 400) cost += 8 * proximity;
+            } else if (danger[item.type]) {
+              const gap = Math.abs(item.y - lane);
+              if (gap < danger[item.type]) cost += (6 + (danger[item.type] - gap) * 0.14) * proximity;
+              else if (gap < danger[item.type] + 40) cost -= 0.3 * proximity;
+            } else if (item.type === 'corn' || item.type === 'goldencorn' || item.type === 'shield') {
+              if (Math.abs(item.y - lane) < 46) {
+                cost -= (item.type === 'corn' ? 0.9 : 1.8) * proximity;
+              }
+            } else if (item.type === 'cover' && Math.abs(item.y - lane) < 72) {
+              cost -= 0.8 * proximity;
+            }
+          }
+          if (cost < bestCost) { bestCost = cost; bestY = lane; }
+        }
+
+        const wantX = 590 + Math.sin(tick * 0.012) * 70;
+        hold('ArrowLeft', d.turkey.x > wantX + 14);
+        hold('ArrowRight', d.turkey.x < wantX - 14);
+        hold('ArrowUp', d.turkey.y > bestY + 10);
+        hold('ArrowDown', d.turkey.y < bestY - 10);
+
+        const gap = d.farmer.x - d.turkey.x;
+        const close = gap > -190 && gap < 100;
+        if (close && d.cooldowns.decoy <= 0 && d.decoys < 1) tap('KeyF');
+        if (close && d.cooldowns.dash <= 0 && d.spotted > 0.15) tap('ShiftLeft');
+        if (close && gap > -110 && d.cooldowns.hide <= 0 && bestCost > -1) tap('Space');
+        if (d.chain.timer < 0.8 && d.chain.count > 0 && d.cooldowns.dash <= 0) tap('ShiftLeft');
+        await new Promise((r) => setTimeout(r, 18));
+      }
+      for (const code of held) hold(code, false);
+      return window.__gameDebug();
+    }, targetScore);
+    const final = await page.evaluate(() => window.__gameDebug());
+    results.push(final);
+    console.log(`trial ${trial + 1}:`, JSON.stringify(final));
+  }
+  results.sort((a, b) => b.score - a.score);
+  const best = results[0];
+  console.log('BEST', JSON.stringify(best));
+  console.log('problems:', problems.length ? problems : 'none');
+  if (problems.length) process.exitCode = 1;
+  if (best.score <= targetScore) {
+    console.log(`FAIL: best score ${best.score} did not exceed ${targetScore}`);
+    process.exitCode = 1;
+  }
+} finally {
+  await browser.close();
+}

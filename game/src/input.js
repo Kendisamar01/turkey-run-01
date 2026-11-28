@@ -3,15 +3,15 @@ const KEY_ACTIONS = Object.freeze({
   ArrowRight: 'right', KeyD: 'right',
   ArrowUp: 'up', KeyW: 'up',
   ArrowDown: 'down', KeyS: 'down',
-  Space: 'hide',
+  Space: 'hide', KeyH: 'hide',
   ShiftLeft: 'dash', ShiftRight: 'dash',
-  KeyF: 'decoy', KeyE: 'decoy',
+  KeyF: 'decoy', KeyE: 'decoy', KeyQ: 'decoy',
   Enter: 'confirm', NumpadEnter: 'confirm',
   Escape: 'pause', KeyP: 'pause',
   KeyR: 'restart', KeyM: 'mute'
 });
 
-const HELD_ACTIONS = Object.freeze(['left', 'right', 'up', 'down', 'hide', 'dash']);
+const HELD_ACTIONS = Object.freeze(['left', 'right', 'up', 'down', 'hide']);
 
 export function createInput(canvas, toLogical) {
   const held = new Set();
@@ -23,16 +23,22 @@ export function createInput(canvas, toLogical) {
     if (HELD_ACTIONS.includes(action)) held.add(action);
   }
 
+  function actionFor(event) {
+    return KEY_ACTIONS[event.code || event.key] || null;
+  }
+
   function onKeyDown(event) {
-    const action = KEY_ACTIONS[event.code || event.key];
+    const action = actionFor(event);
     if (!action) return;
     event.preventDefault();
     remember(event, action);
   }
 
   function onKeyUp(event) {
-    const action = KEY_ACTIONS[event.code || event.key];
-    if (action && HELD_ACTIONS.includes(action)) held.delete(action);
+    const action = actionFor(event);
+    if (!action || !HELD_ACTIONS.includes(action)) return;
+    event.preventDefault();
+    held.delete(action);
   }
 
   function updatePointer(event) {
@@ -62,6 +68,7 @@ export function createInput(canvas, toLogical) {
     held.clear();
     pressed.clear();
     pointer.down = false;
+    pointer.clicked = false;
   }
 
   window.addEventListener('keydown', onKeyDown);

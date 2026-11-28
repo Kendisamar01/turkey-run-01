@@ -31,19 +31,32 @@ export function drawCompactHud(ctx, world, cameraX, clock, audioEnabled) {
   ctx.fill();
   shieldIcon(ctx, left + 266, 110, 12, world.turkey.shield ? PALETTE.gold : 'rgba(255, 242, 212, 0.22)');
 
+  panel(ctx, left, 158, 300, 54, 'rgba(43, 26, 32, 0.84)', PALETTE.chain, 10);
+  label(ctx, 'FEAST STREAK', left + 14, 174, 11, PALETTE.gold, 900);
+  label(ctx, `x${world.chain.multiplier.toFixed(2)}`, left + 14, 198, 21, PALETTE.chain, 900);
+  label(ctx, `${world.chain.count}/${TUNING.chainMax}`, left + 286, 176, 12, PALETTE.cream, 800, 'right');
+  const timer = Math.max(0, Math.min(1, world.chain.timer / TUNING.chainWindow));
+  roundedRect(ctx, left + 14, 204, 272, 5, 3);
+  ctx.fillStyle = '#2b1a20';
+  ctx.fill();
+  roundedRect(ctx, left + 16, 205, Math.max(2, 268 * timer), 3, 2);
+  ctx.fillStyle = PALETTE.chain;
+  ctx.fill();
+
   if (world.power.golden > 0) {
-    panel(ctx, left, 156, 168, 28, 'rgba(243, 189, 87, 0.92)', PALETTE.cream, 8);
-    label(ctx, `GOLDEN 2x ${world.power.golden.toFixed(1)}s`, left + 84, 170, 13, PALETTE.ink, 900, 'center');
+    panel(ctx, left, 220, 168, 26, 'rgba(243, 189, 87, 0.92)', PALETTE.cream, 8);
+    label(ctx, `GOLDEN 2x ${world.power.golden.toFixed(1)}s`, left + 84, 233, 13, PALETTE.ink, 900, 'center');
   }
   if (world.farmer.x < cameraX + 60 && world.farmer.state === 'chase') {
-    panel(ctx, left, world.power.golden > 0 ? 190 : 156, 192, 32, 'rgba(255, 93, 83, 0.9)', PALETTE.cream, 8);
-    label(ctx, 'FARMER BEHIND!', left + 96, world.power.golden > 0 ? 206 : 172, 15, PALETTE.cream, 900, 'center');
+    const y = world.power.golden > 0 ? 252 : 220;
+    panel(ctx, left, y, 192, 30, 'rgba(255, 93, 83, 0.9)', PALETTE.cream, 8);
+    label(ctx, 'FARMER BEHIND!', left + 96, y + 15, 15, PALETTE.cream, 900, 'center');
   }
   if (world.banner.timer > 0) {
-    const y = 244;
-    panel(ctx, left, y, 300, 62, 'rgba(43, 26, 32, 0.82)', world.banner.color, 10);
-    label(ctx, world.banner.text, left + 150, y + 22, 19, world.banner.color, 900, 'center', 'Georgia, serif');
-    if (world.banner.sub) label(ctx, world.banner.sub, left + 150, y + 45, 11, PALETTE.cream, 700, 'center');
+    const y = 290;
+    panel(ctx, left, y, 300, 60, 'rgba(43, 26, 32, 0.82)', world.banner.color, 10);
+    label(ctx, world.banner.text, left + 150, y + 21, 18, world.banner.color, 900, 'center', 'Georgia, serif');
+    if (world.banner.sub) label(ctx, world.banner.sub, left + 150, y + 43, 11, PALETTE.cream, 700, 'center');
   }
 
   const buttons = mobileButtons(cameraX);
@@ -112,8 +125,8 @@ export function drawMobileOverlay(ctx, width, height, world, screen, clock) {
     label(ctx, 'steer the turkey', 166, top + 224, 13, '#6b3b4c', 700);
     keyCap(ctx, 34, top + 250, 116, 'TAP');
     label(ctx, 'hide · dash · decoy', 166, top + 266, 13, '#6b3b4c', 700);
-    keyCap(ctx, 34, top + 292, 116, 'PICKUP');
-    label(ctx, 'the pumpkin shield', 166, top + 308, 13, '#6b3b4c', 700);
+    keyCap(ctx, 34, top + 292, 116, 'STREAK');
+    label(ctx, 'chain corn for bonus points', 166, top + 308, 13, '#6b3b4c', 700);
     drawMobileButton(ctx, 36, top + 356, width - 72, 'START THE ESCAPE', clock);
     label(ctx, 'Tap anywhere or press Enter', width / 2, top + 452, 12, '#8b5d3b', 700, 'center');
     if (world.best) label(ctx, `BEST ${Math.floor(world.best)}`, width / 2, top + 490, 13, '#a8472d', 900, 'center');
@@ -128,9 +141,10 @@ export function drawMobileOverlay(ctx, width, height, world, screen, clock) {
     label(ctx, escaped ? 'ESCAPED!' : 'CAUGHT!', width / 2, top + 104, 42, escaped ? '#a8472d' : '#cf4b2f', 900, 'center', 'Georgia, serif');
     label(ctx, `SCORE  ${Math.floor(world.score)}`, width / 2, top + 164, 24, '#41243a', 900, 'center');
     label(ctx, `${Math.floor(world.distance)}m  ·  ${world.corns} corn  ·  ${world.nearMisses} close calls`, width / 2, top + 206, 12, '#6b3b4c', 700, 'center');
-    label(ctx, `BEST  ${Math.floor(world.best || world.score)}`, width / 2, top + 244, 15, '#a8472d', 900, 'center');
-    drawMobileButton(ctx, 36, top + 300, width - 72, 'RUN AGAIN', clock);
-    label(ctx, 'Tap anywhere or press R', width / 2, top + 398, 12, '#8b5d3b', 700, 'center');
+    label(ctx, `BEST STREAK x${(1 + world.chain.peak / 3 * 0.25).toFixed(2)}`, width / 2, top + 238, 13, '#a8472d', 800, 'center');
+    label(ctx, `BEST  ${Math.floor(world.best || world.score)}`, width / 2, top + 268, 15, '#a8472d', 900, 'center');
+    drawMobileButton(ctx, 36, top + 310, width - 72, 'RUN AGAIN', clock);
+    label(ctx, 'Tap anywhere or press R', width / 2, top + 408, 12, '#8b5d3b', 700, 'center');
   }
   ctx.restore();
 }

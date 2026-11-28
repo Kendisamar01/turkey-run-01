@@ -4,69 +4,90 @@ import { featherIcon, label, panel, roundedRect, shieldIcon } from './draw-utils
 import { drawCoach } from './coach.js';
 
 function drawScorePanel(ctx, world) {
-  panel(ctx, 24, 18, 232, 78, 'rgba(43, 26, 32, 0.86)', PALETTE.gold, 14);
-  label(ctx, 'SCORE', 42, 39, 14, PALETTE.gold, 800);
-  const pop = 1 + world.scorePop * 0.14;
+  panel(ctx, 24, 18, 230, 78, 'rgba(43, 26, 32, 0.86)', PALETTE.gold, 14);
+  label(ctx, 'SCORE', 42, 38, 14, PALETTE.gold, 800);
+  const pop = 1 + world.scorePop * 0.16;
   ctx.save();
   ctx.translate(42, 70);
   ctx.scale(pop, pop);
   label(ctx, String(Math.floor(world.score)).padStart(5, '0'), 0, 0, 32, PALETTE.cream, 900);
   ctx.restore();
   if (world.power.golden > 0) {
-    const ratio = Math.min(1, world.power.golden / TUNING.goldenDuration);
-    panel(ctx, 24, 102, 232, 26, 'rgba(243, 189, 87, 0.92)', PALETTE.cream, 8);
-    label(ctx, 'GOLDEN 2x', 140, 115, 15, PALETTE.ink, 900, 'center');
-    ctx.fillStyle = 'rgba(43, 26, 32, 0.75)';
-    ctx.fillRect(26, 124, 228 * (1 - ratio), 2);
+    const ratio = Math.max(0, Math.min(1, world.power.golden / TUNING.goldenDuration));
+    panel(ctx, 24, 102, 230, 24, 'rgba(243, 189, 87, 0.92)', PALETTE.cream, 7);
+    label(ctx, `GOLDEN 2x ${world.power.golden.toFixed(1)}s`, 139, 114, 14, PALETTE.ink, 900, 'center');
+    ctx.fillStyle = 'rgba(43, 26, 32, 0.72)';
+    ctx.fillRect(26, 122, 226 * (1 - ratio), 2);
   }
+}
+
+function drawChainPanel(ctx, world) {
+  const chain = world.chain;
+  panel(ctx, 266, 18, 330, 78, 'rgba(43, 26, 32, 0.88)', PALETTE.chain, 14);
+  label(ctx, 'FEAST STREAK', 284, 38, 13, PALETTE.gold, 900);
+  const pop = 1 + chain.pulse * 0.18;
+  ctx.save();
+  ctx.translate(284, 70);
+  ctx.scale(pop, pop);
+  label(ctx, `x${chain.multiplier.toFixed(2)}`, 0, 0, 31, PALETTE.chain, 900);
+  ctx.restore();
+  label(ctx, `${chain.count}/${TUNING.chainMax}`, 578, 40, 13, PALETTE.cream, 800, 'right');
+  if (chain.label) label(ctx, chain.label, 578, 58, 11, PALETTE.cream, 700, 'right');
+  const timer = Math.max(0, Math.min(1, chain.timer / TUNING.chainWindow));
+  roundedRect(ctx, 284, 84, 294, 7, 4);
+  ctx.fillStyle = '#2b1a20';
+  ctx.fill();
+  roundedRect(ctx, 286, 86, Math.max(2, 290 * timer), 3, 2);
+  ctx.fillStyle = PALETTE.chain;
+  ctx.fill();
 }
 
 function drawProgressPanel(ctx, world) {
-  panel(ctx, 270, 18, 650, 78, 'rgba(43, 26, 32, 0.86)', PALETTE.gold, 14);
-  label(ctx, world.stage.name, 290, 39, 16, PALETTE.gold, 900);
-  label(ctx, `${Math.floor(world.distance)} / ${TUNING.finishDistance} m`, 900, 39, 16, PALETTE.cream, 800, 'right');
-  roundedRect(ctx, 290, 58, 610, 20, 10);
+  panel(ctx, 608, 18, 304, 78, 'rgba(43, 26, 32, 0.86)', PALETTE.gold, 14);
+  label(ctx, world.stage.name, 626, 38, 14, PALETTE.gold, 900);
+  label(ctx, `${Math.floor(world.distance)} / ${TUNING.finishDistance}m`, 894, 38, 13, PALETTE.cream, 800, 'right');
+  roundedRect(ctx, 626, 58, 268, 18, 9);
   ctx.fillStyle = '#2b1a20';
   ctx.fill();
-  const fill = ctx.createLinearGradient(290, 0, 900, 0);
+  const fill = ctx.createLinearGradient(626, 0, 894, 0);
   fill.addColorStop(0, '#8f9c58');
   fill.addColorStop(0.55, '#e97835');
   fill.addColorStop(1, '#f3bd57');
-  roundedRect(ctx, 292, 60, Math.max(6, 606 * world.progress), 16, 8);
+  roundedRect(ctx, 628, 60, Math.max(6, 264 * world.progress), 14, 7);
   ctx.fillStyle = fill;
   ctx.fill();
   STAGES.forEach((stage, index) => {
-    const x = 292 + 606 * (stage.from / TUNING.finishDistance);
+    const x = 628 + 264 * (stage.from / TUNING.finishDistance);
     ctx.fillStyle = PALETTE.cream;
-    ctx.fillRect(x - 1, 56, 3, 26);
-    if (index < 3) label(ctx, ['BARN', 'OVEN', 'DOOR'][index], x + 6, 88, 10, PALETTE.cream, 700);
+    ctx.fillRect(x - 1, 55, 3, 24);
+    if (index < 2) label(ctx, ['BARN', 'OVEN'][index], x + 5, 85, 9, PALETTE.cream, 700);
   });
-  const markerX = 292 + 606 * world.progress;
+  const markerX = 628 + 264 * world.progress;
   ctx.fillStyle = PALETTE.cream;
   ctx.beginPath();
-  ctx.arc(markerX, 68, 8, 0, Math.PI * 2);
+  ctx.arc(markerX, 67, 7, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = PALETTE.ember;
   ctx.beginPath();
-  ctx.arc(markerX + 2, 68, 3, 0, Math.PI * 2);
+  ctx.arc(markerX + 2, 67, 3, 0, Math.PI * 2);
   ctx.fill();
 }
 
-function drawStatusPanel(ctx, world, clock, audioEnabled) {
-  panel(ctx, 934, 18, 322, 78, 'rgba(43, 26, 32, 0.86)', PALETTE.gold, 14);
-  label(ctx, 'FEATHERS', 952, 38, 13, PALETTE.gold, 800);
+function drawStatusPanel(ctx, world, audioEnabled) {
+  panel(ctx, 928, 18, 328, 78, 'rgba(43, 26, 32, 0.86)', PALETTE.gold, 14);
+  label(ctx, 'FEATHERS', 946, 38, 13, PALETTE.gold, 800);
   for (let index = 0; index < TUNING.lives; index += 1) {
-    featherIcon(ctx, 962 + index * 24, 65, 13, index < world.lives ? PALETTE.cream : 'rgba(255, 242, 212, 0.18)');
+    featherIcon(ctx, 956 + index * 24, 66, 13, index < world.lives ? PALETTE.cream : 'rgba(255, 242, 212, 0.18)');
   }
-  label(ctx, 'SPOTTED', 1048, 38, 13, world.spotted > 0.4 ? PALETTE.alert : PALETTE.gold, 800);
-  roundedRect(ctx, 1048, 58, 136, 15, 7);
+  label(ctx, 'SPOTTED', 1042, 38, 13, world.spotted > 0.4 ? PALETTE.alert : PALETTE.gold, 800);
+  roundedRect(ctx, 1042, 58, 142, 15, 7);
   ctx.fillStyle = '#2b1a20';
   ctx.fill();
-  roundedRect(ctx, 1050, 60, Math.max(3, 132 * world.spotted), 11, 5);
+  roundedRect(ctx, 1044, 60, Math.max(3, 138 * world.spotted), 11, 5);
   ctx.fillStyle = world.spotted > 0.6 ? PALETTE.alert : PALETTE.gold;
   ctx.fill();
-  shieldIcon(ctx, 1212, 64, 14, world.turkey.shield ? PALETTE.gold : 'rgba(255, 242, 212, 0.2)');
-  label(ctx, audioEnabled ? 'M' : 'X', 1236, 64, 18, audioEnabled ? PALETTE.sage : PALETTE.alert, 900, 'center');
+  shieldIcon(ctx, 1212, 65, 14, world.turkey.shield ? PALETTE.gold : 'rgba(255, 242, 212, 0.2)');
+  label(ctx, audioEnabled ? 'M' : 'X', 1238, 65, 18, audioEnabled ? PALETTE.sage : PALETTE.alert, 900, 'center');
   if (world.turkey.shieldFlash > 0) {
     ctx.save();
     ctx.globalAlpha = Math.min(1, world.turkey.shieldFlash) * 0.8;
@@ -103,7 +124,7 @@ function drawAbilityPanel(ctx, world) {
 function drawControlHint(ctx) {
   panel(ctx, 948, 704, 308, 66, 'rgba(43, 26, 32, 0.74)', 'rgba(243, 189, 87, 0.4)', 12);
   label(ctx, 'ARROWS / WASD  ·  DRAG TO STEER', 1102, 725, 12, PALETTE.cream, 700, 'center');
-  label(ctx, 'P PAUSE  ·  M SOUND  ·  R RESTART', 1102, 749, 12, PALETTE.gold, 700, 'center');
+  label(ctx, 'CHAIN CORN + CLOSE CALLS', 1102, 749, 12, PALETTE.gold, 700, 'center');
 }
 
 function drawBanner(ctx, world, clock) {
@@ -112,7 +133,7 @@ function drawBanner(ctx, world, clock) {
   const enter = easeOutBack(1 - world.banner.timer / Math.min(0.35, world.banner.duration));
   const width = 560;
   const x = (VIEW.width - width) / 2;
-  const y = 126 + Math.sin(clock * 6) * 2;
+  const y = 132 + Math.sin(clock * 6) * 2;
   ctx.save();
   ctx.globalAlpha = fade;
   ctx.translate(VIEW.width / 2, y + 38);
@@ -159,10 +180,6 @@ function drawWarnings(ctx, world, clock) {
     label(ctx, 'FARMER', 68, 384, 15, PALETTE.alert, 900);
     ctx.restore();
   }
-  if (world.turkey.hidden) {
-    panel(ctx, world.turkey.x - 38, world.turkey.y - 108, 76, 26, 'rgba(125, 147, 101, 0.9)', PALETTE.cream, 8);
-    label(ctx, 'HIDDEN', world.turkey.x, world.turkey.y - 95, 12, PALETTE.cream, 900, 'center');
-  }
   if (world.flash > 0) {
     ctx.fillStyle = `rgba(255, 93, 83, ${world.flash * 0.3})`;
     ctx.fillRect(0, 0, VIEW.width, VIEW.height);
@@ -172,8 +189,9 @@ function drawWarnings(ctx, world, clock) {
 export function drawHud(ctx, world, clock, audioEnabled) {
   if (world.screen === 'title') return;
   drawScorePanel(ctx, world);
+  drawChainPanel(ctx, world);
   drawProgressPanel(ctx, world);
-  drawStatusPanel(ctx, world, clock, audioEnabled);
+  drawStatusPanel(ctx, world, audioEnabled);
   drawAbilityPanel(ctx, world);
   drawControlHint(ctx);
   drawWarnings(ctx, world, clock);

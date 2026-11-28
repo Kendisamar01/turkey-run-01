@@ -39,6 +39,7 @@ function startRun() {
   runIndex += 1;
   resetWorld(world, baseSeed + runIndex * 7919);
   world.best = best;
+  accumulator = 0;
   audio.unlock();
   audio.play('start');
   audio.setMood(0, 0);
@@ -53,18 +54,48 @@ function saveBest() {
   try { window.localStorage.setItem(BEST_KEY, String(best)); } catch { best = best; }
 }
 
+function debugHazards() {
+  return world.hazards.items.map((item) => ({
+    type: item.type,
+    x: Math.round(item.x),
+    y: Math.round(item.y),
+    active: item.active,
+    hit: item.hit,
+    spent: item.spent
+  }));
+}
+
 window.__gameDebug = () => ({
   screen: world.screen,
   distance: Math.floor(world.distance),
   score: Math.floor(world.score),
   lives: world.lives,
   stage: world.stage.id,
-  farmer: { x: Math.floor(world.farmer.x), state: world.farmer.state },
-  turkey: { x: Math.floor(world.turkey.x), y: Math.floor(world.turkey.y) },
+  spotted: Number(world.spotted.toFixed(2)),
+  farmer: {
+    x: Math.floor(world.farmer.x),
+    y: Math.floor(world.farmer.y),
+    state: world.farmer.state,
+    lunge: Number(world.farmer.lunge.toFixed(2))
+  },
+  turkey: {
+    x: Math.floor(world.turkey.x),
+    y: Math.floor(world.turkey.y),
+    hidden: world.turkey.hidden,
+    dash: Number(world.turkey.dashTimer.toFixed(2)),
+    invulnerable: Number(world.turkey.invulnerable.toFixed(2))
+  },
+  chain: {
+    count: world.chain.count,
+    peak: world.chain.peak,
+    multiplier: Number(world.chain.multiplier.toFixed(2)),
+    timer: Number(world.chain.timer.toFixed(2))
+  },
   decoys: world.decoys.length,
   shield: world.turkey.shield,
   golden: Number(world.power.golden.toFixed(2)),
   particles: world.particles.items.length,
+  hazards: debugHazards(),
   cooldowns: {
     hide: Number(world.turkey.hideCooldown.toFixed(2)),
     dash: Number(world.turkey.dashCooldown.toFixed(2)),
@@ -78,6 +109,8 @@ function handleEvents(events) {
   if (events.dash) audio.play('dash');
   if (events.decoy) audio.play('decoy');
   if (events.decoySeen) audio.play('decoySeen');
+  if (events.chainUp) audio.play('chainUp');
+  if (events.chainBreak) audio.play('chainBreak');
   if (events.shield) audio.play('shield');
   if (events.shieldBreak) audio.play('shieldBreak');
   if (events.golden) audio.play('golden');

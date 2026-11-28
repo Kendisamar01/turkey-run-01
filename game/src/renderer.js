@@ -3,6 +3,7 @@ import { drawBackdrop } from './render/backdrop.js';
 import { drawFarmer, drawTurkey } from './render/actors.js';
 import { drawActiveProps, drawCoverProps, drawDecoys } from './render/props.js';
 import { drawParticles } from './render/particles.js';
+import { drawEffects } from './render/effects.js';
 import { drawHud } from './render/hud.js';
 import { drawEndScreen, drawPauseScreen, drawTitleScreen } from './render/screens.js';
 import { drawCompactHud, drawMobileFrame, drawMobileOverlay, mobileButtons } from './render/mobile.js';
@@ -70,6 +71,7 @@ export function createRenderer(canvas) {
     drawFarmer(ctx, world.farmer, clock);
     drawTurkey(ctx, world.turkey, clock);
     drawParticles(ctx, world.particles);
+    drawEffects(ctx, world, clock);
     ctx.restore();
   }
 
