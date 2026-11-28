@@ -1,19 +1,24 @@
-import { SPECS, clamp } from './config.js';
+import { clamp, SPECS } from './config.js';
+import { easeTo } from './tween.js';
 
 export function makeFarmer() {
   return {
-    x: SPECS.farmerStart, y: 545, state: 'patrol',
-    recall: 0, lastX: 0, lastY: 545,
-    alert: 0, lunge: 0, lungeWait: 6, cornerWait: 0,
-    lured: false, stride: 0, sight: 0, net: 0,
-    stun: 0, phase: 0, sawLure: false
+    x: -275, y: 545,
+    state: 'patrol',
+    recallX: 0, recallY: 545, recall: 0,
+    lastX: 0, lastY: 545,
+    alert: 0, lunge: 0, lungeWait: 6, cornerWait: 0, heartbeat: 0,
+    lure: null, stun: 0, confuse: 0,
+    stride: 0, sight: 0, net: 0, phase: 0, sawLure: 0
   };
 }
 
 export function resetFarmer(farmer) {
-  farmer.x = SPECS.farmerStart;
+  farmer.x = -275;
   farmer.y = 545;
   farmer.state = 'patrol';
+  farmer.recallX = 0;
+  farmer.recallY = 545;
   farmer.recall = 0;
   farmer.lastX = 0;
   farmer.lastY = 545;
@@ -21,136 +26,125 @@ export function resetFarmer(farmer) {
   farmer.lunge = 0;
   farmer.lungeWait = 6;
   farmer.cornerWait = 0;
-  farmer.lured = false;
+  farmer.heartbeat = 0;
+  farmer.lure = null;
+  farmer.stun = 0;
+  farmer.confuse = 0;
   farmer.stride = 0;
   farmer.sight = 0;
   farmer.net = 0;
-  farmer.stun = 0;
   farmer.phase = 0;
-  farmer.sawLure = false;
+  farmer.sawLure = 0;
 }
 
-function nearestLure(run, farmer) {
-  let winner = null;
-  let closest = Infinity;
-  for (const decoy of run.decoys) {
+function nearestLure(bird, decoys) {
+  let best = null;
+  let bestCost = Infinity;
+  for (const decoy of decoys) {
     if (decoy.life <= 0) continue;
-    const gap = Math.abs(decoy.x - farmer.x) + Math.abs(decoy.y - farmer.y) * 0.25;
-    if (gap < closest && Math.abs(decoy.x - farmer.x) < SPECS.lureReach) {
-      winner = decoy;
-      closest = gap;
+    const cost = Math.abs(decoy.x - farmerX(bird)) + Math.abs(decoy.y - bird.groundY) * 0.25;
+    if (cost < bestCost && Math.abs(decoy.x - bird.x) < 640) {
+      best = decoy;
+      bestCost = cost;
     }
   }
-  return winner;
+  return best;
 }
 
-export function chaseBird(farmer, bird, run, dt) {
-  const events = {};
-  farmer.alert = Math.max(0, farmer.alert - dt);
-  farmer.lunge = Math.max(0, farmer.lunge - dt);
-  farmer.net = Math.max(0, farmer.net - dt);
+function farmerX(bird) {
+  return Math.max(-275, bird.x - 360);
+}
+
+export function moveFarmer(farmer, bird, run, dt, events) {
   farmer.lungeWait = Math.max(0, farmer.lungeWait - dt);
   farmer.cornerWait = Math.max(0, farmer.cornerWait - dt);
+  farmer.heartbeat = Math.max(0, farmer.heartbeat - dt);
+  farmer.lunge = Math.max(0, farmer.lunge - dt);
   farmer.stun = Math.max(0, farmer.stun - dt);
+  farmer.confuse = Math.max(0, farmer.confuse - dt);
+  farmer.sawLure = Math.max(0, farmer.sawLure - dt);
   farmer.phase += dt;
 
-  const laneY = bird.groundY === undefined ? bird.y : bird.groundY;
   const gapX = bird.x - farmer.x;
-  const gapY = laneY - farmer.y;
-  const gap = Math.hypot(gapX, gapY);
-  const eyesight = SPECS.farmerEyes - (bird.dodge > 0 ? 220 : 0);
-  const sees = !bird.veiled && gapX > -80 && gapX < eyesight && Math.abs(gapY) < 255;
-  const lure = nearestLure(run, farmer);
-  const followsLure = Boolean(lure) && (!sees || Math.abs(lure.x - farmer.x) < gap * 0.8);
+  const gapY = bird.groundY - farmer.y;
+  const blinded = run.cackle.active > 0 || farmer.confuse > 0;
+  const sight = blinded ? 0 : SPECS.sight - (bird.dodge > 0 ? SPECS.sightDodge : 0);
+  const canSee = !bird.veiled && gapX > -90 && gapX < sight && Math.abs(gapY) < 260;
+  const lure = nearestLure(bird, run.decoys);
 
-  farmer.lured = Boolean(followsLure);
-  if (followsLure && !farmer.sawLure) {
-    farmer.sawLure = true;
-    events.lureSeen = true;
-  }
-  if (!followsLure) farmer.sawLure = false;
-
-  if (farmer.stun > 0) {
-    farmer.state = 'stunned';
-    farmer.sight = Math.max(0, farmer.sight - dt * 2.2);
-    farmer.x = clamp(farmer.x - 120 * dt, SPECS.farmerLeft, SPECS.farmerRight);
-    run.spotted = Math.max(0, run.spotted - dt * 1.3);
-    return events;
-  }
-
-  if (followsLure) {
+  if (farmer.stun > 0 || farmer.confuse > 0) {
+    farmer.state = farmer.confuse > 0 ? 'confused' : 'stunned';
+    farmer.alert = Math.max(0, farmer.alert - dt * 1.4);
+  } else if (lure) {
     farmer.state = 'search';
-    farmer.recall = Math.max(farmer.recall, 1.8);
-    farmer.lastX = lure.x;
-    farmer.lastY = lure.y;
-    farmer.sight = Math.min(1, farmer.sight + dt * 1.4);
-  } else if (sees) {
-    if (farmer.state !== 'chase') events.spot = true;
+    farmer.lure = lure;
+    farmer.recallX = lure.x;
+    farmer.recallY = lure.y;
+    farmer.recall = 2.6;
+    if (farmer.sawLure <= 0) {
+      farmer.sawLure = 1.2;
+      events.push('lureSpotted');
+    }
+  } else if (canSee) {
     farmer.state = 'chase';
-    farmer.recall = SPECS.farmerRecall;
+    farmer.lure = null;
+    farmer.alert = Math.min(1, farmer.alert + dt * 1.5);
     farmer.lastX = bird.x;
-    farmer.lastY = laneY;
-    farmer.alert = 1;
-    farmer.sight = Math.min(1, farmer.sight + dt * 2.6);
+    farmer.lastY = bird.groundY;
+    farmer.recall = 2.7;
+    if (farmer.lungeWait <= 0 && gapX < 330 && gapX > -40 && run.soar.active <= 0) {
+      farmer.lunge = 0.82;
+      farmer.lungeWait = SPECS.farmerLungeWait;
+      events.push('lunge');
+    }
+    if (gapX < 198 && farmer.cornerWait <= 0) {
+      farmer.cornerWait = 5;
+      events.push('corner');
+    }
   } else if (farmer.recall > 0) {
     farmer.state = 'search';
-    farmer.recall -= dt;
-    farmer.sight = Math.max(0, farmer.sight - dt * 1.7);
+    farmer.recall = Math.max(0, farmer.recall - dt);
   } else {
     farmer.state = 'patrol';
-    farmer.sight = Math.max(0, farmer.sight - dt * 2.1);
+    farmer.alert = Math.max(0, farmer.alert - dt * 0.8);
   }
 
-  if (farmer.state === 'chase' && farmer.lungeWait <= 0 && gapX < 320 && gapX > -40 && run.soar.active <= 0) {
-    farmer.lunge = 0.85;
-    farmer.lungeWait = 10;
-    farmer.net = 0.6;
-    events.corner = true;
-  } else if (farmer.state === 'chase' && gap < 190 && farmer.cornerWait <= 0) {
-    farmer.cornerWait = 3.8;
-    events.corner = true;
-  }
-
-  if (gap < SPECS.pulseRange && !bird.veiled) events.heartbeat = true;
-
-  let targetX = -140 + Math.sin(farmer.phase * 0.8) * 90;
-  let targetY = 548 + Math.sin(farmer.phase * 1.3) * 28;
-  let pace = SPECS.farmerWalk;
-
+  let targetX;
+  let targetY;
+  let pace;
   if (farmer.state === 'chase') {
-    const standoff = farmer.lunge > 0 ? 18 : 74;
-    targetX = bird.x - standoff;
-    targetY = laneY + (farmer.lunge > 0 ? 0 : 14);
-    pace = farmer.lunge > 0 ? SPECS.farmerLunge : SPECS.farmerRun + run.progress * 38;
-    if (run.pressure > 0) pace += 18;
-    if (run.soar.active > 0) pace += 26;
+    targetX = bird.x - (farmer.lunge > 0 ? 16 : 72);
+    targetY = bird.groundY - 8;
+    pace = farmer.lunge > 0 ? SPECS.farmerLunge : SPECS.farmerChase + run.pressure * SPECS.farmerPressure + (run.rush.active > 0 ? 20 : 0);
   } else if (farmer.state === 'search') {
-    targetX = followsLure ? lure.x - 26 : farmer.lastX - 110;
-    targetY = followsLure ? lure.y : farmer.lastY + 10;
-    pace = followsLure ? SPECS.farmerRun * 0.8 : SPECS.farmerSeek;
+    targetX = farmer.recallX;
+    targetY = farmer.recallY;
+    pace = 156;
+  } else if (farmer.state === 'stunned' || farmer.state === 'confused') {
+    targetX = farmer.x - 140;
+    targetY = 545 + Math.sin(farmer.phase * 1.1) * 22;
+    pace = 125;
+  } else {
+    targetX = -140 + Math.sin(farmer.phase * 0.8) * 92;
+    targetY = 548 + Math.sin(farmer.phase * 1.3) * 26;
+    pace = SPECS.farmerWalk;
   }
 
-  const stride = pace * dt;
-  const stepX = clamp(targetX - farmer.x, -stride, stride);
-  const vertical = stride * 0.72;
-  const stepY = clamp(targetY - farmer.y, -vertical, vertical);
-  farmer.x = clamp(farmer.x + stepX, SPECS.farmerLeft, SPECS.farmerRight);
-  farmer.y = clamp(farmer.y + stepY, 350, 630);
-  farmer.stride += Math.abs(stepX) * 0.045;
-  run.spotted = sees
-    ? Math.min(1, run.spotted + dt * 1.8)
-    : Math.max(0, run.spotted - dt * 0.9);
+  const stepX = clamp(targetX - farmer.x, -pace * dt, pace * dt);
+  const stepY = clamp(targetY - farmer.y, -pace * dt * 0.55, pace * dt * 0.55);
+  farmer.x = clamp(farmer.x + stepX, -300, 510);
+  farmer.y = clamp(farmer.y + stepY, 350, 650);
+  farmer.stride += dt * (4 + Math.abs(stepX) * 0.05);
+  farmer.sight = easeTo(farmer.sight, canSee ? 1 : 0, 7, dt);
+  farmer.net = easeTo(farmer.net, farmer.lunge > 0 ? 1 : 0, 10, dt);
 
-  const safe = bird.veiled || bird.dodge > 0 || bird.grace > 0
-    || run.frenzy.active > 0 || run.soar.active > 0 || run.soar.lift > 70;
-  if (gap < SPECS.farmerGrab && !safe) {
-    if (bird.guard > 0) {
-      events.guardBreak = true;
-      farmer.x -= 92;
-      farmer.stun = 0.9;
-    } else {
-      events.caught = true;
-    }
+  const near = bird.x - farmer.x;
+  const safe = bird.veiled || bird.dodge > 0 || bird.grace > 0 || run.frenzy.active > 0 || run.soar.active > 0 || run.rush.active > 0 || run.cackle.active > 0 || run.soar.lift > 70;
+  if (near < SPECS.farmerGrab && near > -70 && Math.abs(bird.groundY - farmer.y) < 72 && !safe) {
+    events.push('caught');
   }
-  return events;
+  if (near < 280 && near > 0 && !bird.veiled && farmer.heartbeat <= 0 && farmer.state === 'chase') {
+    farmer.heartbeat = 1.4;
+    events.push('heartbeat');
+  }
 }

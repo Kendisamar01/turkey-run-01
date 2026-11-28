@@ -1,207 +1,228 @@
-import { HUES, SPECS } from '../config.js';
-import { ellipse, label, pill, rounded, star, text } from './draw-utils.js';
+import { HUES } from '../config.js';
+import { circle, ellipse, glowLabel, label, leaf, roundRect, star, strokeLine } from './draw-utils.js';
 
 function knife(ctx, item) {
   ctx.save();
   ctx.translate(item.x, item.y);
-  ctx.rotate(item.rotation);
-  rounded(ctx, -38, -11, 62, 22, 8);
-  ctx.fillStyle = '#c7d3d3';
+  ctx.rotate(item.rot);
+  roundRect(ctx, -42, -9, 64, 18, 6);
+  ctx.fillStyle = '#d8e0e3';
   ctx.fill();
-  ctx.fillStyle = HUES.flour;
-  ctx.fillRect(-30, -8, 42, 5);
-  pill(ctx, 18, -8, 28, 16, HUES.plum, null, 7);
+  ctx.strokeStyle = '#6f7a80';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  roundRect(ctx, 18, -7, 36, 14, 5);
+  ctx.fillStyle = '#6b432d';
+  ctx.fill();
   ctx.restore();
 }
 
 function pan(ctx, item) {
   ctx.save();
   ctx.translate(item.x, item.y);
-  ctx.rotate(item.rotation * 0.3);
-  pill(ctx, -14, -7, 62, 14, HUES.plum, null, 7);
-  ellipse(ctx, -42, 0, 34, 26, '#2b1a20');
-  ellipse(ctx, -42, -2, 28, 20, HUES.steel);
-  ctx.restore();
-}
-
-function oven(ctx, item, clock) {
-  ctx.save();
-  ctx.translate(item.x, item.y);
-  rounded(ctx, -70, -58, 140, 116, 20);
-  ctx.fillStyle = item.struck ? '#6b3b4c' : HUES.steel;
+  ctx.rotate(item.rot);
+  roundRect(ctx, 12, -7, 52, 14, 6);
+  ctx.fillStyle = '#6b432d';
   ctx.fill();
-  ctx.lineWidth = 5;
-  ctx.strokeStyle = HUES.plum;
-  ctx.stroke();
-  rounded(ctx, -52, -34, 104, 62, 12);
-  ctx.fillStyle = '#2b1a20';
-  ctx.fill();
-  const glow = ctx.createRadialGradient(0, 4, 4, 0, 4, 58);
-  glow.addColorStop(0, 'rgba(255, 181, 107, 0.94)');
-  glow.addColorStop(1, 'rgba(233, 120, 53, 0.08)');
-  ctx.fillStyle = glow;
-  ctx.fillRect(-52, -34, 104, 62);
-  pill(ctx, -48, -48, 96, 8, HUES.plum, null, 4);
-  for (let index = 0; index < 3; index += 1) ellipse(ctx, -30 + index * 30, -48, 4, 4, HUES.gold);
-  if (Math.floor(clock * 7) % 2 === 0) label(ctx, '!', 0, -76, 26, HUES.danger, 'center');
-  ctx.restore();
-}
-
-function pie(ctx, item) {
-  ctx.save();
-  ctx.translate(item.x, item.y);
-  ctx.rotate(item.rotation);
-  ellipse(ctx, 0, 4, 36, 16, '#b86b3c');
-  ellipse(ctx, 0, 0, 36, 15, '#f6dfb2');
-  for (let index = -2; index <= 2; index += 1) {
-    ellipse(ctx, index * 12, -3 + Math.abs(index) * 2, 4, 2.5, '#a8472d');
-  }
-  ctx.restore();
-}
-
-function rake(ctx, item) {
-  ctx.save();
-  ctx.translate(item.x, item.y);
-  pill(ctx, -48, -6, 96, 12, '#b86b3c', null, 6);
-  for (let index = -3; index <= 3; index += 1) pill(ctx, index * 13 - 3, 2, 6, 30, HUES.sage, null, 3);
+  ellipse(ctx, -12, 0, 34, 26, '#8e979b', '#4e585d', 4);
+  ellipse(ctx, -12, 0, 25, 18, '#3d4348');
   ctx.restore();
 }
 
 function roller(ctx, item) {
   ctx.save();
   ctx.translate(item.x, item.y);
-  ctx.rotate(item.rotation * 0.16);
-  pill(ctx, -58, -14, 116, 28, '#f6dfb2', '#b86b3c', 14);
-  pill(ctx, -78, -6, 24, 12, '#b86b3c', null, 6);
-  pill(ctx, 54, -6, 24, 12, '#b86b3c', null, 6);
+  ctx.rotate(item.rot);
+  roundRect(ctx, -48, -14, 96, 28, 12);
+  ctx.fillStyle = '#d7a872';
+  ctx.fill();
+  ctx.strokeStyle = '#8b5b39';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  strokeLine(ctx, -58, 0, -46, 0, '#8b5b39', 9);
+  strokeLine(ctx, 46, 0, 58, 0, '#8b5b39', 9);
   ctx.restore();
 }
 
-function cover(ctx, item) {
+function pie(ctx, item) {
   ctx.save();
   ctx.translate(item.x, item.y);
-  ellipse(ctx, 0, 44, 60, 10, 'rgba(43, 26, 32, 0.26)');
-  rounded(ctx, -54, -44, 108, 88, 14);
-  ctx.fillStyle = HUES.wheat;
-  ctx.fill();
-  ctx.lineWidth = 4;
-  ctx.strokeStyle = '#a8472d';
-  ctx.stroke();
-  for (let index = 0; index < 4; index += 1) {
-    ctx.fillStyle = index % 2 ? HUES.gold : '#b86b3c';
-    ctx.fillRect(-48, -36 + index * 21, 96, 8);
-  }
-  text(ctx, 'COVER', 0, 0, 14, HUES.ink, 'center', 800);
+  ctx.rotate(item.rot);
+  ellipse(ctx, 0, 8, 42, 19, '#8e5b3c');
+  ellipse(ctx, 0, 0, 42, 20, '#e0a765', '#a06c42', 3);
+  for (let i = -2; i <= 2; i += 1) strokeLine(ctx, i * 14 - 12, -17, i * 14 + 8, 17, '#c98a4f', 4);
   ctx.restore();
 }
 
-function flask(ctx, item, clock) {
-  const bob = Math.sin(clock * 5 + item.phase) * 5;
+function rake(ctx, item) {
   ctx.save();
-  ctx.translate(item.x, item.y + bob);
-  const glow = ctx.createRadialGradient(0, 0, 4, 0, 0, 58);
-  glow.addColorStop(0, 'rgba(240, 168, 208, 0.66)');
-  glow.addColorStop(1, 'rgba(240, 168, 208, 0)');
-  ctx.fillStyle = glow;
-  ctx.fillRect(-60, -60, 120, 120);
-  pill(ctx, -9, -34, 18, 14, HUES.paper, HUES.ink, 4);
-  rounded(ctx, -17, -23, 34, 12, 4);
-  ctx.fillStyle = HUES.steel;
+  ctx.translate(item.x, item.y);
+  ctx.rotate(item.rot * 0.2);
+  strokeLine(ctx, -46, -34, 26, 28, '#a97848', 8);
+  roundRect(ctx, 20, 20, 48, 12, 4);
+  ctx.fillStyle = '#9aa4a8';
   ctx.fill();
-  rounded(ctx, -22, -13, 44, 50, 14);
-  ctx.fillStyle = 'rgba(240, 168, 208, 0.82)';
-  ctx.fill();
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = HUES.cider;
-  ctx.stroke();
-  rounded(ctx, -19, 2, 38, 29, 11);
-  ctx.fillStyle = HUES.cider;
-  ctx.fill();
-  for (let index = 0; index < 3; index += 1) {
-    ellipse(ctx, -10 + index * 10, 12 + Math.sin(clock * 7 + index) * 5, 3, 3, HUES.flour);
-  }
-  pill(ctx, -16, -8, 32, 14, HUES.flour, null, 5);
-  text(ctx, 'X', 0, -1, 11, HUES.cider, 'center', 800);
-  star(ctx, 30, -26, 4, 6, 2, HUES.ciderLight, clock);
+  for (let i = 0; i < 4; i += 1) strokeLine(ctx, 26 + i * 12, 30, 24 + i * 12, 48, '#9aa4a8', 5);
   ctx.restore();
 }
 
-function collectible(ctx, item, clock) {
-  const golden = item.type === 'goldencorn';
-  const shield = item.type === 'shield';
-  const bob = Math.sin(clock * 5 + item.phase) * 5;
+function oven(ctx, item, run, clock) {
   ctx.save();
-  ctx.translate(item.x, item.y + bob);
-  if (golden || shield) {
-    const glow = ctx.createRadialGradient(0, 0, 4, 0, 0, 50);
-    glow.addColorStop(0, golden ? 'rgba(243, 189, 87, 0.66)' : 'rgba(168, 213, 162, 0.6)');
-    glow.addColorStop(1, 'rgba(255, 255, 255, 0)');
-    ctx.fillStyle = glow;
-    ctx.fillRect(-52, -52, 104, 104);
-  }
-  if (shield) {
+  ctx.translate(item.x, item.y);
+  roundRect(ctx, -68, -58, 136, 116, 16);
+  ctx.fillStyle = HUES.oven;
+  ctx.fill();
+  ctx.strokeStyle = '#2b1a21';
+  ctx.lineWidth = 5;
+  ctx.stroke();
+  roundRect(ctx, -48, -34, 96, 78, 10);
+  ctx.fillStyle = '#2c1b24';
+  ctx.fill();
+  const heat = ctx.createRadialGradient(0, 10, 4, 0, 10, 70);
+  heat.addColorStop(0, 'rgba(255,142,66,0.95)');
+  heat.addColorStop(1, 'rgba(255,142,66,0)');
+  ctx.fillStyle = heat;
+  ctx.fillRect(-56, -42, 112, 94);
+  for (let i = 0; i < 3; i += 1) {
+    const sway = Math.sin(clock * 5 + i * 2) * 6;
     ctx.beginPath();
-    ctx.moveTo(0, -28);
-    ctx.lineTo(26, -16);
-    ctx.lineTo(22, 14);
-    ctx.lineTo(0, 30);
-    ctx.lineTo(-22, 14);
-    ctx.lineTo(-26, -16);
-    ctx.closePath();
-    ctx.fillStyle = HUES.mint;
-    ctx.fill();
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = HUES.flour;
+    ctx.moveTo(-22 + i * 22, 36);
+    ctx.quadraticCurveTo(-18 + i * 22 + sway, 6, -22 + i * 22, -18);
+    ctx.strokeStyle = 'rgba(255,205,120,0.85)';
+    ctx.lineWidth = 6;
     ctx.stroke();
-    star(ctx, 0, 0, 5, 11, 5, HUES.flour, clock);
-  } else {
-    ellipse(ctx, 0, 0, 18, 26, golden ? HUES.streak : HUES.gold);
-    ctx.strokeStyle = '#b86b3c';
-    ctx.lineWidth = 2;
-    for (let index = -2; index <= 2; index += 1) {
-      ctx.beginPath();
-      ctx.moveTo(index * 6, -22);
-      ctx.lineTo(index * 6, 22);
-      ctx.stroke();
-    }
-    pill(ctx, -4, -28, 8, 12, HUES.sage, null, 4);
-    if (golden) star(ctx, 0, -34, 6, 8, 3, HUES.flour, clock);
   }
+  strokeLine(ctx, -48, -44, 48, -44, '#b3b9bb', 6);
+  circle(ctx, 48, -44, 5, HUES.goldLight);
+  if (run.sceneIndex === 2) glowLabel(ctx, 'HOT', 0, -70, 16, HUES.ovenGlow, 'center', 10);
   ctx.restore();
 }
 
 function steam(ctx, item, clock) {
-  if (item.live) {
-    const sway = Math.sin(clock * 5 + item.phase) * 12;
-    ctx.globalAlpha = 0.56;
-    for (let index = 0; index < 4; index += 1) {
-      const width = 22 + index * 9;
-      pill(ctx, item.x - 26 - index * 4 + sway * 0.4, item.y - SPECS.steamReach + index * 46,
-        width, 70, index % 2 ? HUES.steam : HUES.flour, null, width / 2);
-    }
-    ctx.globalAlpha = 1;
-    label(ctx, 'HOT!', item.x, item.y - SPECS.steamReach - 22, 22, HUES.danger, 'center');
-  } else {
-    ctx.globalAlpha = 0.5;
-    ellipse(ctx, item.x, item.y, 34, 14, HUES.steel);
-    ctx.globalAlpha = 1;
-    pill(ctx, item.x - 34, item.y - 8, 68, 16, HUES.steel, HUES.ink, 8);
-    label(ctx, '!', item.x, item.y - 30, 20, HUES.gold, 'center');
+  ctx.save();
+  ctx.translate(item.x, item.y);
+  roundRect(ctx, -34, -8, 68, 18, 6);
+  ctx.fillStyle = '#7e878a';
+  ctx.fill();
+  for (let i = 0; i < 5; i += 1) {
+    const wobble = Math.sin(clock * 3 + i * 1.7) * 14;
+    const alpha = item.live ? 0.24 : item.warning ? 0.13 : 0.05;
+    ctx.fillStyle = `rgba(207,225,220,${alpha})`;
+    roundRect(ctx, -30 + i * 12 + wobble, -40 - i * 44, 26, 58, 13);
+    ctx.fill();
   }
+  if (item.warning) label(ctx, 'HSS!', 0, -84, 24, HUES.steam, 'center', true);
+  if (item.live) glowLabel(ctx, 'STEAM', 0, -108, 22, HUES.steam, 'center', 12);
+  ctx.restore();
+}
+
+function cover(ctx, item, run) {
+  ctx.save();
+  ctx.translate(item.x, item.y);
+  if (run.sceneIndex === 2) {
+    roundRect(ctx, -58, -42, 116, 84, 10);
+    ctx.fillStyle = '#936b53';
+    ctx.fill();
+    ctx.strokeStyle = '#5f4338';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    strokeLine(ctx, -48, -24, 48, -24, '#6c4c3c', 5);
+    roundRect(ctx, -30, -8, 60, 36, 6);
+    ctx.fillStyle = '#6c4c3c';
+    ctx.fill();
+    label(ctx, 'HIDE', 0, 10, 15, HUES.creamDim, 'center', true);
+  } else {
+    ellipse(ctx, 0, 12, 58, 40, '#c79a55', '#8b6238', 4);
+    for (let i = -2; i <= 2; i += 1) strokeLine(ctx, i * 20 - 8, -18, i * 20 + 8, 40, '#a97b43', 4);
+    strokeLine(ctx, -48, -6, 48, -6, '#7d5833', 6);
+    strokeLine(ctx, -48, 20, 48, 20, '#7d5833', 6);
+  }
+  ctx.restore();
+}
+
+function corn(ctx, item, golden) {
+  ctx.save();
+  ctx.translate(item.x, item.y);
+  ctx.rotate(item.rot * 0.4);
+  if (golden) {
+    ctx.shadowColor = HUES.gold;
+    ctx.shadowBlur = 24;
+  }
+  ellipse(ctx, 0, 0, 15, 27, golden ? HUES.goldLight : '#f0c463', '#a9743b', 3);
+  for (let row = -2; row <= 2; row += 1) {
+    for (let col = -1; col <= 1; col += 1) circle(ctx, col * 7, row * 8 + (col % 2) * 3, 3, golden ? '#fff3c8' : '#ffe09a');
+  }
+  ctx.shadowBlur = 0;
+  leaf(ctx, -16, 10, 17, -0.7, '#7f9846');
+  leaf(ctx, 16, 12, 17, 0.7, '#93ad52');
+  ctx.restore();
+}
+
+function shield(ctx, item) {
+  ctx.save();
+  ctx.translate(item.x, item.y);
+  ctx.rotate(item.rot * 0.2);
+  ctx.shadowColor = HUES.shield;
+  ctx.shadowBlur = 18;
+  ellipse(ctx, 0, 4, 28, 25, HUES.shield, '#a66a31', 3);
+  ctx.shadowBlur = 0;
+  strokeLine(ctx, 0, -22, 0, -32, '#6e853f', 5);
+  star(ctx, 0, 2, 12, 5, '#fff0c4');
+  ctx.restore();
+}
+
+function flask(ctx, item) {
+  ctx.save();
+  ctx.translate(item.x, item.y);
+  ctx.rotate(item.rot * 0.2);
+  roundRect(ctx, -10, -26, 20, 18, 4);
+  ctx.fillStyle = '#b8c3c0';
+  ctx.fill();
+  roundRect(ctx, -17, -8, 34, 44, 10);
+  ctx.fillStyle = 'rgba(226,162,75,0.9)';
+  ctx.fill();
+  ctx.strokeStyle = '#e8d6ae';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(255,243,214,0.65)';
+  ctx.fillRect(-9, 4, 5, 20);
+  ctx.restore();
+}
+
+function pepper(ctx, item, clock) {
+  ctx.save();
+  ctx.translate(item.x, item.y);
+  ctx.rotate(item.rot * 0.3 + Math.sin(clock * 4) * 0.1);
+  ctx.shadowColor = HUES.pepper;
+  ctx.shadowBlur = 20;
+  ctx.beginPath();
+  ctx.moveTo(-4, -24);
+  ctx.bezierCurveTo(24, -16, 22, 22, -2, 30);
+  ctx.bezierCurveTo(-18, 20, -18, -12, -4, -24);
+  ctx.fillStyle = HUES.pepper;
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  strokeLine(ctx, -4, -24, -8, -34, '#6e853f', 6);
+  leaf(ctx, -14, -34, 10, -0.5, '#6e853f');
+  star(ctx, 8, -6, 6, 4, '#ffb0a0');
+  ctx.restore();
 }
 
 export function drawProps(ctx, run, clock) {
   for (const item of run.props.items) {
-    if (item.spent) continue;
+    if (item.spent && item.type !== 'steam') continue;
     if (item.type === 'knife') knife(ctx, item);
     else if (item.type === 'pan') pan(ctx, item);
-    else if (item.type === 'oven') oven(ctx, item, clock);
+    else if (item.type === 'roller') roller(ctx, item);
     else if (item.type === 'pie') pie(ctx, item);
     else if (item.type === 'rake') rake(ctx, item);
-    else if (item.type === 'roller') roller(ctx, item);
-    else if (item.type === 'cover') cover(ctx, item);
+    else if (item.type === 'oven') oven(ctx, item, run, clock);
     else if (item.type === 'steam') steam(ctx, item, clock);
-    else if (item.type === 'flask') flask(ctx, item, clock);
-    else collectible(ctx, item, clock);
+    else if (item.type === 'cover') cover(ctx, item, run);
+    else if (item.type === 'corn') corn(ctx, item, false);
+    else if (item.type === 'goldencorn') corn(ctx, item, true);
+    else if (item.type === 'shield') shield(ctx, item);
+    else if (item.type === 'flask') flask(ctx, item);
+    else if (item.type === 'pepper') pepper(ctx, item, clock);
   }
 }

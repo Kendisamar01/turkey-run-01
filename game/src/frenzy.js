@@ -1,36 +1,31 @@
-import { SPECS } from './config.js';
+import { clamp, SPECS } from './config.js';
 
 export function makeFrenzy() {
-  return { charge: 0, active: 0, uses: 0, ready: false, flicker: 0 };
+  return { charge: 0, active: 0, uses: 0, ready: false, pulse: 0 };
 }
 
-export function resetFrenzy(state) {
-  state.charge = 0;
-  state.active = 0;
-  state.uses = 0;
-  state.ready = false;
-  state.flicker = 0;
+export function feedFrenzy(meter, amount, sound) {
+  const before = meter.charge;
+  meter.charge = clamp(before + amount, 0, 100);
+  if (meter.charge >= 100 && before < 100) {
+    meter.ready = true;
+    meter.pulse = 1;
+    if (sound) sound.cue('meter');
+  }
 }
 
-export function feedFrenzy(state, amount) {
-  if (state.active > 0) return false;
-  state.charge = Math.min(SPECS.frenzyCost, state.charge + amount);
-  const freshlyReady = state.charge >= SPECS.frenzyCost && !state.ready;
-  state.ready = state.charge >= SPECS.frenzyCost;
-  return freshlyReady;
-}
-
-export function lightFrenzy(state) {
-  if (state.active > 0 || state.charge < SPECS.frenzyCost) return false;
-  state.charge = 0;
-  state.ready = false;
-  state.active = SPECS.frenzyTime;
-  state.uses += 1;
-  state.flicker = 1;
+export function igniteFrenzy(meter, sound) {
+  if (meter.charge < 100 || meter.active > 0) return false;
+  meter.charge = 0;
+  meter.ready = false;
+  meter.active = SPECS.frenzyTime;
+  meter.uses += 1;
+  meter.pulse = 1;
+  if (sound) sound.cue('frenzy');
   return true;
 }
 
-export function tickFrenzy(state, dt) {
-  if (state.active > 0) state.active = Math.max(0, state.active - dt);
-  state.flicker = Math.max(0, state.flicker - dt * 1.6);
+export function tickFrenzy(meter, dt) {
+  if (meter.active > 0) meter.active = Math.max(0, meter.active - dt);
+  meter.pulse = Math.max(0, meter.pulse - dt * 1.8);
 }

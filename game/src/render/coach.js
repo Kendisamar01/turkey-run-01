@@ -1,50 +1,44 @@
-import { HUES, SPECS } from '../config.js';
-import { label, pill, rounded, text } from './draw-utils.js';
+import { HUES } from '../config.js';
+import { label, panel, roundRect } from './draw-utils.js';
 
-const HINTS = Object.freeze([
-  { key: 'move', title: 'MOVE', titleText: 'Arrows / WASD', note: 'Steer clear of the net' },
-  { key: 'hide', title: 'HIDE', titleText: 'Space', note: 'Vanish. Cover lasts longer.' },
-  { key: 'dash', title: 'DASH', titleText: 'Shift', note: 'Blast through the close call' },
-  { key: 'decoy', title: 'DECOY', titleText: 'F', note: 'Send the farmer chasing a fake' },
-  { key: 'frenzy', title: 'FRENZY', titleText: 'G', note: 'At full charge: triple points' },
-  { key: 'soar', title: 'SOAR', titleText: 'X', note: 'At full charge: rise above danger' }
-]);
+const STEPS = [
+  { key: 'MOVE', cue: 'Arrows / WASD', action: 'move' },
+  { key: 'HIDE', cue: 'Space', action: 'hide' },
+  { key: 'DASH', cue: 'Shift', action: 'dash' },
+  { key: 'DECOY', cue: 'F', action: 'decoy' },
+  { key: 'GOBBLE', cue: 'G at full', action: 'frenzy' },
+  { key: 'SOAR', cue: 'X at full', action: 'soar' },
+  { key: 'CACKLE', cue: 'V at full', action: 'cackle' },
+  { key: 'RUSH', cue: 'Grab chili', action: 'rush' }
+];
 
-function nextHint(run) {
-  for (const hint of HINTS) {
-    if (!run.tutorial.used[hint.key]) return hint;
-  }
-  return null;
-}
-
-export function drawCoach(ctx, run, ui, clock) {
-  if (run.tutorial.gone || run.screen !== 'play' || run.intro > 0) return;
-  const hint = nextHint(run);
-  if (!hint) return;
-  const fadeIn = Math.min(1, (run.elapsed - SPECS.introTime) * 1.6);
-  const fadeOut = Math.min(1, (SPECS.coachTime - run.elapsed) * 1.4);
-  const opacity = Math.max(0, Math.min(fadeIn, fadeOut));
-  if (opacity <= 0) return;
+export function drawCoach(ctx, run, ui) {
+  if (run.tutorial.gone || run.screen !== 'play') return;
   const compact = ui.w < 600;
-  const w = compact ? ui.w - 24 : 350;
-  const x = compact ? ui.x + 12 : ui.x + 18;
-  const y = compact ? ui.y + ui.h - 272 : ui.y + 420;
-  const tint = hint.key === 'soar' ? HUES.ciderLight : hint.key === 'frenzy' ? HUES.streak : HUES.gold;
-  ctx.globalAlpha = opacity;
-  rounded(ctx, x, y + 5, w, 84, 20);
-  ctx.fillStyle = 'rgba(43, 26, 32, 0.44)';
-  ctx.fill();
-  rounded(ctx, x, y, w, 84, 20);
-  ctx.fillStyle = 'rgba(43, 26, 32, 0.8)';
-  ctx.fill();
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = tint;
-  ctx.stroke();
-  pill(ctx, x + 14, y + 14, 106, 28, 'rgba(255, 243, 216, 0.1)', tint, 12);
-  text(ctx, hint.title, x + 67, y + 28, 11, tint, 'center', 800);
-  label(ctx, hint.titleText, x + 132, y + 29, 16, HUES.cream);
-  text(ctx, hint.note, x + 16, y + 62, compact ? 11 : 13, HUES.paper, 'left', 600);
-  label(ctx, `${Math.max(0, Math.ceil(SPECS.coachTime - run.elapsed))}`, x + w - 20, y + 18,
-    12, Math.sin(clock * 5) > 0 ? tint : HUES.cream, 'center');
+  const width = compact ? 236 : 372;
+  const x = compact ? 14 : 28;
+  const y = compact ? 452 : 584;
+  const height = compact ? 150 : 152;
+  ctx.save();
+  ctx.globalAlpha = 0.92;
+  panel(ctx, x, y, width, height, 'rgba(25,15,22,0.84)', 'rgba(246,189,85,0.5)', 14);
+  label(ctx, compact ? 'FIRST RUN · TAP / PRESS' : 'FIRST RUN · LEARN THE ESCAPE', x + 16, y + 20, compact ? 12 : 14, HUES.goldLight, 'left', true);
+  const visible = compact ? STEPS.slice(0, 6) : STEPS;
+  const columns = compact ? 1 : 2;
+  const rows = Math.ceil(visible.length / columns);
+  for (let i = 0; i < visible.length; i += 1) {
+    const step = visible[i];
+    const done = Boolean(run.tutorial.used[step.action]);
+    const column = Math.floor(i / rows);
+    const row = i % rows;
+    const sx = x + 16 + column * (width / 2 - 6);
+    const sy = y + 42 + row * (compact ? 17 : 19);
+    roundRect(ctx, sx, sy - 8, compact ? 214 : 156, 16, 6);
+    ctx.fillStyle = done ? 'rgba(147,194,107,0.16)' : 'rgba(255,243,214,0.06)';
+    ctx.fill();
+    label(ctx, done ? '✓' : '·', sx + 8, sy, compact ? 12 : 13, done ? HUES.good : HUES.creamDim, 'left', true);
+    label(ctx, `${step.key}  ${step.cue}`, sx + 24, sy, compact ? 11 : 13, done ? HUES.creamDim : HUES.cream, 'left', done);
+  }
+  ctx.restore();
   ctx.globalAlpha = 1;
 }

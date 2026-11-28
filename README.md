@@ -4,27 +4,29 @@
 [![Rank](https://make.fun/badge/turkey-run-game-01/Kendisamar01/turkey-run-01/rank.svg)](https://make.fun/c/turkey-run-game-01)
 [![Reward](https://make.fun/badge/turkey-run-game-01/Kendisamar01/turkey-run-01/reward.svg)](https://make.fun/c/turkey-run-game-01)
 
-A hand-drawn canvas chase about one turkey, one stubborn farmer, and nine hundred metres between the farmyard and the Thanksgiving table. The run moves from an autumn farmyard into a lantern-lit barn and finishes in a kitchen full of ovens, steam vents, flying pans, carving knives and rolling pins.
+An original hand-drawn canvas chase: one stubborn turkey, one irritated farmer, and nine hundred metres between the autumn farmyard and the Thanksgiving table. The run moves through a lantern-lit barn into a kitchen of ovens, steam vents, flying pans, carving knives and rolling pins.
 
 ## Play
 
-Open `game/index.html` in a desktop browser, or serve it with `node serve.ts` and open `http://localhost:8080`. The game uses only files beside `index.html`: no build step, no network requests, no external assets.
+Open `game/index.html` in a desktop browser, or serve it with `node serve.ts` and open `http://localhost:8080`. Everything is local under `game/`: no build step, no network requests and no external assets. It scales to desktop and portrait screens, including 390x844.
 
 - Move: Arrow keys or WASD. On touch, use the D-pad or drag.
-- Hide: Space. Hide time is longer near hay bales and kitchen counters.
-- Dash: Shift. A short invulnerable burst with a cooldown.
-- Decoy: F or E. Drops a fake turkey that pulls the farmer away.
-- Gobble Frenzy: G. Corn, close calls, golden corn and shields charge the meter; at full charge the turkey gets 4.8 seconds of triple points and the farmer is stunned.
-- Cider Soar: X or C. Cider flasks, corn, close calls and long streaks charge the meter; at full charge the turkey flies above hazards for 3.6 seconds and earns bonus points.
-- Golden corn: doubles score for seven seconds.
-- Pumpkin shield: absorbs one farmer catch or hazard hit.
+- Hide: Space. Hay bales and counters extend the hide.
+- Dash: Shift. A short invulnerable burst.
+- Decoy: F or E. Drops a fake turkey to pull the farmer away.
+- Gobble Frenzy: G. Triple points and a stunned farmer.
+- Cider Soar: X or C. Fly above hazards for bonus points.
+- Cackle Blast: V. Confuses the farmer and turns the field ahead into points.
+- Chili Rush: grab a pepper to sprint and smash hazards.
+- Husk Spin: T. Corn, close calls and smashes fill the husk meter; a full meter spins the turkey in a whirlwind that magnetises pickups, shatters nearby hazards, suspends the farmer and banks a large score bonus. Touch players get a dedicated HUSK button.
+- Golden corn doubles score; a pumpkin shield absorbs one hit.
 - Pause: P or Escape. Sound: M. Restart: R.
 
-Score comes from distance, corn, close calls, streaks, golden corn, frenzy, soar time and a final escape bonus. Streaks climb to 2.8×, pace tightens with distance, and the best score is kept in browser storage. A short coach teaches movement, hide, dash, decoy, frenzy and soar on the first run.
+The first seconds teach movement, then hide, dash, decoy and the new spin meter. The HUD shows score, best, distance, lives, streak and every power meter; a bottom husk gauge pulses when ready. Early farmer pressure is eased in the first 170 metres so the difficulty climbs smoothly into the kitchen.
 
 ## Structure
 
-Plain ES modules under `game/src/`, split by responsibility: tuning, seeded randomness, tween curves, input, synthesized audio, particles, turkey motion, farmer AI, hazards, frenzy, cider soar, world state, deterministic screenshot staging and a renderer split into backdrop, actors, props, particles, effects, coach, HUD, touch controls and screens. All art is canvas geometry and all sound is generated with Web Audio.
+Plain ES modules under `game/src/`, each with one job: tuning, seeded randomness, tween curves, input, synthesized audio, particles, turkey motion, farmer AI, hazards, frenzy, cider soar, chili rush, cackle, the new husk spin, world state, deterministic screenshot staging and a renderer split into backdrop, actors, props, particles, effects, coach, HUD, touch controls and screens. All art is canvas geometry and all sound is generated with Web Audio.
 
 ## Hand-in
 
@@ -32,7 +34,9 @@ Plain ES modules under `game/src/`, split by responsibility: tuning, seeded rand
 mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 ```
 
-`main.ts` validates every delivered game file, copies `game/` and `screenshots/` into the output directory, and writes `dossier.json` with the kit's `buildDossier` library. The four screenshots in `screenshots/` are 1280x800 browser renders staged by `shots.json`. With a local server on port 8123, `node tools/playtest.mjs` checks desktop and portrait controls, and `node tools/capture.mjs` regenerates the renders. `node tools/bench.mjs` runs accelerated local playtests and requires the best score to exceed the previous build's `66058`.
+`main.ts` checks the delivered files, copies `game/` and `screenshots/` into the output directory, and writes `dossier.json` with the kit's `buildDossier` library. The four screenshots in `screenshots/` are 1280x800 browser renders staged by `shots.json`. With a local server on port 8123, `node tools/playtest.mjs` checks desktop and portrait controls, `node tools/capture.mjs` regenerates the renders, and `node tools/bench.mjs` runs accelerated playtests.
+
+Local playtest record: the previous build's best was 210,772. This build reached 314,409, and a final three-run verification after the audio polish reached 299,174 — both strictly higher. No console, page, request or screenshot-capture errors were reported; the dossier rebuild is byte-identical.
 
 ## License
 

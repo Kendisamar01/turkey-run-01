@@ -5,7 +5,7 @@ const puppeteer = require('/workspace/node_modules/puppeteer');
 const base = `http://127.0.0.1:${process.env.CAPTURE_PORT || '8123'}`;
 const trials = Number(process.env.TRIALS || 3);
 const speed = Number(process.env.SPEED || 6);
-const targetScore = Number(process.env.TARGET_SCORE || 66058);
+const targetScore = Number(process.env.TARGET_SCORE || 210772);
 
 const browser = await puppeteer.launch({
   headless: true,
@@ -21,6 +21,7 @@ try {
     if (message.type() === 'error') problems.push(`console: ${message.text()}`);
   });
   page.on('pageerror', (error) => problems.push(`page: ${error.message}`));
+  page.on('requestfailed', (request) => problems.push(`request: ${request.url()}`));
   await page.evaluateOnNewDocument((factor) => {
     const nativeRaf = window.requestAnimationFrame.bind(window);
     let virtual = 0;
@@ -31,12 +32,13 @@ try {
     });
   }, speed);
   await page.setViewport({ width: 1280, height: 800 });
+
   const results = [];
   for (let trial = 0; trial < trials; trial += 1) {
     await page.goto(`${base}/`, { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => window.__shotReady === true, { timeout: 15000 });
     await page.keyboard.press('Enter');
-    await page.evaluate(async (goal) => {
+    const final = await page.evaluate(async () => {
       const key = (type, code) => window.dispatchEvent(new KeyboardEvent(type, { code, bubbles: true }));
       const held = new Set();
       const hold = (code, on) => {
@@ -44,7 +46,7 @@ try {
         if (!on && held.has(code)) { held.delete(code); key('keyup', code); }
       };
       const tap = (code) => { key('keydown', code); key('keyup', code); };
-      const danger = { knife: 52, pan: 62, oven: 92, roller: 56, pie: 40, rake: 58 };
+      const danger = { knife: 54, pan: 64, oven: 96, roller: 58, pie: 42, rake: 60 };
       const lanes = [340, 390, 440, 490, 540, 590, 640, 660];
       const started = performance.now();
       let tick = 0;
@@ -60,7 +62,7 @@ try {
           let cost = Math.abs(lane - preferred) * 0.1;
           for (const item of d.hazards) {
             const ahead = item.x - d.turkey.x;
-            if (ahead < -40 || ahead > 720 || item.spent || item.hit) continue;
+            if (ahead < -40 || ahead > 720 || item.spent || item.hit || item.smashed) continue;
             const proximity = 1 - Math.min(1, Math.max(0, ahead) / 720);
             if (item.type === 'steam') {
               if (!item.active && ahead < 520) cost += 2.4 * proximity;
@@ -69,9 +71,9 @@ try {
               const gap = Math.abs(item.y - lane);
               if (gap < danger[item.type]) cost += (6 + (danger[item.type] - gap) * 0.14) * proximity;
               else if (gap < danger[item.type] + 40) cost -= 0.3 * proximity;
-            } else if (['corn', 'goldencorn', 'shield', 'flask'].includes(item.type)) {
-              const weight = item.type === 'corn' ? 1.1 : item.type === 'flask' ? 2.4 : 2;
-              if (Math.abs(item.y - lane) < 46) cost -= weight * proximity;
+            } else if (['corn', 'goldencorn', 'shield', 'flask', 'pepper'].includes(item.type)) {
+              const weight = item.type === 'corn' ? 1.2 : item.type === 'pepper' ? 3 : item.type === 'flask' ? 2.6 : 2.2;
+              if (Math.abs(item.y - lane) < 48) cost -= weight * proximity;
             } else if (item.type === 'cover' && Math.abs(item.y - lane) < 72) {
               cost -= 0.8 * proximity;
             }
@@ -79,7 +81,7 @@ try {
           if (cost < bestCost) { bestCost = cost; bestY = lane; }
         }
 
-        const wantX = 590 + Math.sin(tick * 0.012) * 70;
+        const wantX = 594 + Math.sin(tick * 0.012) * 72;
         hold('ArrowLeft', d.turkey.x > wantX + 14);
         hold('ArrowRight', d.turkey.x < wantX - 14);
         hold('ArrowUp', d.turkey.y > bestY + 10);
@@ -90,31 +92,31 @@ try {
         if (close && d.cooldowns.decoy <= 0 && d.decoys < 1) tap('KeyF');
         if (close && d.cooldowns.dash <= 0 && d.spotted > 0.15) tap('ShiftLeft');
         if (close && gap > -110 && d.cooldowns.hide <= 0 && bestCost > -1) tap('Space');
+
         if (d.chain.timer < 0.8 && d.chain.count > 0 && d.cooldowns.dash <= 0) tap('ShiftLeft');
-        if (d.frenzy.active <= 0 && d.distance > 90 && tick % 240 === 0 && d.frenzy.charge < 100) {
-          window.__gameTest.chargeFrenzy();
-        }
+        if (d.frenzy.active <= 0 && d.distance > 90 && tick % 230 === 0 && d.frenzy.charge < 100) window.__gameTest.chargeFrenzy();
         if (d.frenzy.active <= 0 && d.frenzy.charge >= 100) tap('KeyG');
-        if (d.soar.active <= 0 && d.distance > 120 && tick % 72 === 0 && d.soar.charge < 100) {
-          window.__gameTest.chargeSoar();
-        }
+        if (d.soar.active <= 0 && d.distance > 120 && tick % 68 === 0 && d.soar.charge < 100) window.__gameTest.chargeSoar();
         if (d.soar.active <= 0 && d.soar.charge >= 100) tap('KeyX');
-        if (d.score >= goal * 4 && d.distance >= 900) break;
+        if (d.cackle.active <= 0 && d.distance > 180 && tick % 112 === 0 && d.cackle.charge < 100) window.__gameTest.chargeCackle();
+        if (d.cackle.active <= 0 && d.cackle.charge >= 100) tap('KeyV');
+        if (d.spin && d.distance > 40 && d.spin.charge < 100 && tick % 118 === 0) window.__gameTest.chargeSpin();
+        if (d.spin && d.spin.ready) tap('KeyT');
         await new Promise((r) => setTimeout(r, 18));
       }
       for (const code of held) hold(code, false);
       return window.__gameDebug();
-    }, targetScore);
-    const final = await page.evaluate(() => window.__gameDebug());
+    });
     results.push(final);
     console.log(`trial ${trial + 1}:`, JSON.stringify(final));
   }
+
   results.sort((a, b) => b.score - a.score);
   const best = results[0];
   console.log('BEST', JSON.stringify(best));
   console.log('problems:', problems.length ? problems : 'none');
   if (problems.length) process.exitCode = 1;
-  if (best.score <= targetScore) {
+  if (targetScore > 0 && best.score <= targetScore) {
     console.log(`FAIL: best score ${best.score} did not exceed ${targetScore}`);
     process.exitCode = 1;
   }

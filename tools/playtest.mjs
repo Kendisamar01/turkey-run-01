@@ -33,55 +33,62 @@ try {
   await page.waitForFunction(() => document.querySelector('#announcement').textContent.startsWith('Running'), { timeout: 5000 });
   await page.keyboard.down('ArrowRight');
   await page.keyboard.down('ArrowUp');
-  await new Promise((resolve) => setTimeout(resolve, 700));
+  await new Promise((resolve) => setTimeout(resolve, 500));
   await page.keyboard.up('ArrowUp');
   await page.keyboard.press('f');
   await page.waitForFunction(() => window.__gameDebug().decoys > 0, { timeout: 3000 });
   await page.keyboard.press('Shift');
   await new Promise((resolve) => setTimeout(resolve, 80));
   await page.keyboard.press('Space');
-  await new Promise((resolve) => setTimeout(resolve, 500));
+  await new Promise((resolve) => setTimeout(resolve, 350));
   await page.evaluate(() => window.__gameTest.chargeFrenzy());
   await page.keyboard.press('g');
   await page.waitForFunction(() => window.__gameDebug().frenzy.active > 0, { timeout: 3000 });
   await page.evaluate(() => window.__gameTest.chargeSoar());
   await page.keyboard.press('x');
   await page.waitForFunction(() => window.__gameDebug().soar.active > 0, { timeout: 3000 });
-  await new Promise((resolve) => setTimeout(resolve, 500));
+  await page.evaluate(() => window.__gameTest.chargeCackle());
+  await page.keyboard.press('v');
+  await page.waitForFunction(() => window.__gameDebug().cackle.active > 0, { timeout: 3000 });
+  await new Promise((resolve) => setTimeout(resolve, 350));
   await page.keyboard.up('ArrowRight');
   const desktop = await page.evaluate(() => window.__gameDebug());
   console.log('desktop debug:', desktop);
-  for (const key of ['move', 'hide', 'dash', 'decoy', 'frenzy', 'soar']) {
+  for (const key of ['move', 'hide', 'dash', 'decoy', 'frenzy', 'soar', 'cackle']) {
     if (!desktop.tutorial[key]) throw new Error(`desktop tutorial did not register ${key}`);
   }
   if (desktop.frenzy.uses !== 1) throw new Error('frenzy did not activate');
   if (desktop.soar.uses !== 1) throw new Error('soar did not activate');
+  if (desktop.cackle.uses !== 1) throw new Error('cackle did not activate');
 
   await page.keyboard.press('p');
   await page.waitForFunction(() => window.__gameDebug().screen === 'paused', { timeout: 3000 });
   await page.keyboard.press('r');
   await page.waitForFunction(() => window.__gameDebug().screen === 'play' && window.__gameDebug().distance < 20, { timeout: 3000 });
   await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2 });
-  await new Promise((resolve) => setTimeout(resolve, 400));
+  await new Promise((resolve) => setTimeout(resolve, 350));
   console.log('portrait canvas:', await page.$eval('#stage', (node) => {
     const bounds = node.getBoundingClientRect();
     return { css: [Math.round(bounds.width), Math.round(bounds.height)], pixels: [node.width, node.height] };
   }));
   await page.mouse.click(188, 642);
-  await new Promise((resolve) => setTimeout(resolve, 180));
+  await new Promise((resolve) => setTimeout(resolve, 160));
   const mobile = await page.evaluate(() => window.__gameDebug());
   console.log('portrait debug after HIDE tap:', mobile);
-  if (!mobile.tutorial.hide) throw new Error('portrait HIDE button did not fire');
+  if (!mobile.turkey.hidden) throw new Error('portrait HIDE button did not fire');
 
   await page.goto(`${base}/?shot=kitchen&seed=7`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__shotReady === true, { timeout: 15000 });
   const staged = await page.evaluate(() => window.__gameDebug());
   console.log('kitchen staging:', staged);
   if (staged.shield !== 1 || staged.stage !== 'kitchen') throw new Error('kitchen staging missing shield');
-  if (staged.golden < 3.3) throw new Error('kitchen staging missing golden corn');
+  if (staged.golden < 3.5) throw new Error('kitchen staging missing golden corn');
   if (staged.frenzy.active <= 0 || staged.frenzy.uses !== 1) throw new Error('kitchen staging missing frenzy');
   if (staged.soar.active <= 0 || staged.soar.uses !== 1) throw new Error('kitchen staging missing soar');
+  if (staged.rush.active <= 0 || staged.rush.uses !== 1) throw new Error('kitchen staging missing rush');
+  if (staged.cackle.active <= 0 || staged.cackle.uses !== 1) throw new Error('kitchen staging missing cackle');
   if (!staged.hazards.some((item) => item.type === 'flask')) throw new Error('kitchen staging missing cider flask');
+  if (!staged.hazards.some((item) => item.type === 'pepper')) throw new Error('kitchen staging missing chili pepper');
 
   console.log('problems:', problems.length ? problems : 'none');
   if (problems.length) throw new Error(`playtest problems: ${problems.join(' | ')}`);

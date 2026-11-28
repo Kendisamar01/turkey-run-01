@@ -1,64 +1,93 @@
-export function rounded(ctx, x, y, w, h, r) {
-  const radius = Math.min(r, Math.abs(w) / 2, Math.abs(h) / 2);
+import { HUES } from '../config.js';
+
+export function font(size, bold) {
+  return `${bold ? '700 ' : ''}${size}px "Trebuchet MS", Verdana, sans-serif`;
+}
+
+export function roundRect(ctx, x, y, w, h, radius) {
+  const r = Math.min(radius, Math.abs(w) / 2, Math.abs(h) / 2);
   ctx.beginPath();
-  ctx.moveTo(x + radius, y);
-  ctx.lineTo(x + w - radius, y);
-  ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
-  ctx.lineTo(x + w, y + h - radius);
-  ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
-  ctx.lineTo(x + radius, y + h);
-  ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
-  ctx.lineTo(x, y + radius);
-  ctx.quadraticCurveTo(x, y, x + radius, y);
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
   ctx.closePath();
 }
 
-export function pill(ctx, x, y, w, h, fill, border, radius) {
-  rounded(ctx, x, y, w, h, radius === undefined ? h / 2 : radius);
+export function panel(ctx, x, y, w, h, fill, stroke, radius) {
+  roundRect(ctx, x, y, w, h, radius || 12);
   ctx.fillStyle = fill;
   ctx.fill();
-  if (border) {
+  if (stroke) {
+    ctx.strokeStyle = stroke;
     ctx.lineWidth = 2;
-    ctx.strokeStyle = border;
     ctx.stroke();
   }
 }
 
-export function text(ctx, value, x, y, size, color, align, weight) {
-  ctx.font = `${weight || 700} ${size}px system-ui, sans-serif`;
+export function label(ctx, value, x, y, size, color, align, bold) {
+  ctx.font = font(size, bold);
   ctx.textAlign = align || 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = color;
-  ctx.fillText(String(value), x, y);
+  ctx.fillStyle = color || HUES.cream;
+  ctx.fillText(value, x, y);
 }
 
-export function label(ctx, value, x, y, size, color, align, outline) {
-  ctx.lineJoin = 'round';
-  ctx.font = `800 ${size}px system-ui, sans-serif`;
-  ctx.textAlign = align || 'left';
-  ctx.textBaseline = 'middle';
-  ctx.lineWidth = Math.max(4, size * 0.22);
-  ctx.strokeStyle = outline || 'rgba(39, 24, 32, 0.76)';
-  ctx.strokeText(String(value), x, y);
-  ctx.fillStyle = color;
-  ctx.fillText(String(value), x, y);
+export function glowLabel(ctx, value, x, y, size, color, align, blur) {
+  ctx.save();
+  ctx.shadowColor = color || HUES.gold;
+  ctx.shadowBlur = blur || 16;
+  label(ctx, value, x, y, size, color || HUES.cream, align, true);
+  ctx.restore();
 }
 
-export function ellipse(ctx, x, y, rx, ry, fill, rotation) {
+export function circle(ctx, x, y, radius, fill, stroke, width) {
   ctx.beginPath();
-  ctx.ellipse(x, y, rx, ry, rotation || 0, 0, Math.PI * 2);
-  ctx.fillStyle = fill;
-  ctx.fill();
+  ctx.arc(x, y, radius, 0, Math.PI * 2);
+  if (fill) {
+    ctx.fillStyle = fill;
+    ctx.fill();
+  }
+  if (stroke) {
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = width || 2;
+    ctx.stroke();
+  }
 }
 
-export function star(ctx, x, y, points, outer, inner, fill, rotation) {
+export function ellipse(ctx, x, y, rx, ry, fill, stroke, width) {
   ctx.beginPath();
-  for (let index = 0; index < points * 2; index += 1) {
-    const radius = index % 2 ? inner : outer;
-    const angle = (index / (points * 2)) * Math.PI * 2 + (rotation || 0);
-    const px = x + Math.cos(angle) * radius;
-    const py = y + Math.sin(angle) * radius;
-    if (index === 0) ctx.moveTo(px, py);
+  ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+  if (fill) {
+    ctx.fillStyle = fill;
+    ctx.fill();
+  }
+  if (stroke) {
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = width || 2;
+    ctx.stroke();
+  }
+}
+
+export function strokeLine(ctx, x1, y1, x2, y2, color, width) {
+  ctx.beginPath();
+  ctx.moveTo(x1, y1);
+  ctx.lineTo(x2, y2);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width || 2;
+  ctx.stroke();
+}
+
+export function star(ctx, x, y, radius, points, fill, rotation) {
+  ctx.beginPath();
+  const count = points || 5;
+  for (let i = 0; i < count * 2; i += 1) {
+    const angle = (i * Math.PI) / count + (rotation || 0) - Math.PI / 2;
+    const distance = i % 2 === 0 ? radius : radius * 0.46;
+    const px = x + Math.cos(angle) * distance;
+    const py = y + Math.sin(angle) * distance;
+    if (i === 0) ctx.moveTo(px, py);
     else ctx.lineTo(px, py);
   }
   ctx.closePath();
@@ -66,76 +95,39 @@ export function star(ctx, x, y, points, outer, inner, fill, rotation) {
   ctx.fill();
 }
 
-export function leaf(ctx, x, y, size, color, angle) {
+export function leaf(ctx, x, y, size, rotation, fill) {
   ctx.save();
   ctx.translate(x, y);
-  ctx.rotate(angle || 0);
+  ctx.rotate(rotation);
   ctx.beginPath();
   ctx.moveTo(-size, 0);
-  ctx.quadraticCurveTo(0, -size * 0.7, size, 0);
-  ctx.quadraticCurveTo(0, size * 0.7, -size, 0);
-  ctx.fillStyle = color;
+  ctx.quadraticCurveTo(0, -size * 0.64, size, 0);
+  ctx.quadraticCurveTo(0, size * 0.64, -size, 0);
+  ctx.fillStyle = fill;
   ctx.fill();
   ctx.restore();
 }
 
-export function sparkle(ctx, x, y, size, color, clock) {
-  const pulse = 0.7 + Math.sin(clock * 4 + x) * 0.3;
-  star(ctx, x, y, 4, size * pulse, size * 0.22, color, clock * 0.4);
-}
-
-export function chevron(ctx, x, y, width, height, fill) {
-  ctx.beginPath();
-  ctx.moveTo(x - width / 2, y + height);
-  ctx.lineTo(x, y);
-  ctx.lineTo(x + width / 2, y + height);
-  ctx.closePath();
-  ctx.fillStyle = fill;
-  ctx.fill();
-}
-
-export function meter(ctx, x, y, w, h, amount, back, fill, glow) {
-  rounded(ctx, x, y, w, h, h / 2);
-  ctx.fillStyle = back;
-  ctx.fill();
-  const span = Math.max(0, Math.min(1, amount)) * w;
-  if (span > 1) {
-    rounded(ctx, x, y, span, h, h / 2);
+export function meterBar(ctx, x, y, w, h, value, fill, track) {
+  panel(ctx, x, y, w, h, track || 'rgba(20,13,20,0.62)', 'rgba(255,243,214,0.24)', h / 2);
+  const span = Math.max(0, Math.min(1, value)) * (w - 6);
+  if (span > 2) {
+    roundRect(ctx, x + 3, y + 3, span, h - 6, (h - 6) / 2);
     ctx.fillStyle = fill;
     ctx.fill();
-    if (glow) {
-      ctx.globalAlpha = 0.32;
-      ctx.fillStyle = glow;
-      ctx.fill();
-      ctx.globalAlpha = 1;
-    }
   }
 }
 
-export function button(ctx, rect, title, accent, hot, size) {
-  rounded(ctx, rect.x, rect.y + 6, rect.w, rect.h, 22);
-  ctx.fillStyle = 'rgba(39, 24, 32, 0.42)';
-  ctx.fill();
-  rounded(ctx, rect.x, rect.y, rect.w, rect.h, 22);
-  ctx.fillStyle = hot ? accent : 'rgba(255, 243, 216, 0.96)';
-  ctx.fill();
-  ctx.lineWidth = 4;
-  ctx.strokeStyle = accent;
-  ctx.stroke();
-  label(ctx, title, rect.x + rect.w / 2, rect.y + rect.h / 2 + 1, size || 28,
-    hot ? '#271820' : accent, 'center');
-}
-
-export function panel(ctx, x, y, w, h, fill, border) {
-  rounded(ctx, x + 6, y + 8, w, h, 28);
-  ctx.fillStyle = 'rgba(39, 24, 32, 0.24)';
-  ctx.fill();
-  rounded(ctx, x, y, w, h, 28);
+export function featherShape(ctx, size, fill, stroke) {
+  ctx.beginPath();
+  ctx.moveTo(0, -size);
+  ctx.quadraticCurveTo(size * 0.72, -size * 0.32, 0, size);
+  ctx.quadraticCurveTo(-size * 0.72, -size * 0.32, 0, -size);
   ctx.fillStyle = fill;
   ctx.fill();
-  if (border) {
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = border;
+  if (stroke) {
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = 1.5;
     ctx.stroke();
   }
 }

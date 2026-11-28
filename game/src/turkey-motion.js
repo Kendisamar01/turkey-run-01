@@ -1,15 +1,14 @@
-import { SPECS, clamp } from './config.js';
+import { clamp, SPECS } from './config.js';
 import { easeTo } from './tween.js';
-import { lightFrenzy } from './frenzy.js';
-import { igniteSoar } from './soar.js';
 
 export function makeBird() {
   return {
-    x: 225, y: 560, groundY: 560, vx: 0, vy: 0,
+    x: 225, y: 560, groundY: 560,
+    vx: 0, vy: 0,
     veiled: false, veilLeft: 0, veilCooldown: 0,
-    burstLeft: 0, burstCooldown: 0, dodge: 0,
-    grace: 0, guard: 0, guardFlash: 0,
-    lean: 0, stride: 0, wing: 0
+    burstLeft: 0, burstCooldown: 0,
+    dodge: 0, grace: 0, guard: 0, guardFlash: 0,
+    lean: 0, wing: 0, stride: 0, bob: 0
   };
 }
 
@@ -29,107 +28,46 @@ export function resetBird(bird) {
   bird.guard = 0;
   bird.guardFlash = 0;
   bird.lean = 0;
-  bird.stride = 0;
   bird.wing = 0;
+  bird.stride = 0;
+  bird.bob = 0;
 }
 
-export function besideCover(run, bird) {
-  return run.props.items.some((item) => item.type === 'cover'
-    && Math.abs(item.x - bird.x) < 112
-    && Math.abs(item.y - bird.groundY) < 116);
-}
-
-function directionFrom(controls, bird, run) {
-  let x = 0;
-  let y = 0;
-  if (controls.isDown('left')) x -= 1;
-  if (controls.isDown('right')) x += 1;
-  if (controls.isDown('up')) y -= 1;
-  if (controls.isDown('down')) y += 1;
-  if (x === 0 && y === 0 && controls.pointer.down) {
-    const dx = controls.pointer.x - bird.x;
-    const dy = controls.pointer.y - (bird.groundY - run.soar.lift);
-    if (dx < -20) x = -1;
-    if (dx > 20) x = 1;
-    if (dy < -22) y = -1;
-    if (dy > 22) y = 1;
+export function nearCover(bird, props) {
+  for (const item of props.items) {
+    if (item.type !== 'cover') continue;
+    if (Math.abs(item.x - bird.x) < 112 && Math.abs(item.y - bird.groundY) < 118) return true;
   }
-  return { x, y };
+  return false;
 }
 
 export function moveBird(bird, controls, run, dt) {
-  const events = {};
-  bird.grace = Math.max(0, bird.grace - dt);
+  bird.veilLeft = Math.max(0, bird.veilLeft - dt);
   bird.veilCooldown = Math.max(0, bird.veilCooldown - dt);
-  bird.burstCooldown = Math.max(0, bird.burstCooldown - dt);
   bird.burstLeft = Math.max(0, bird.burstLeft - dt);
-  bird.guardFlash = Math.max(0, bird.guardFlash - dt);
+  bird.burstCooldown = Math.max(0, bird.burstCooldown - dt);
   bird.dodge = Math.max(0, bird.dodge - dt);
+  bird.grace = Math.max(0, bird.grace - dt);
+  bird.guardFlash = Math.max(0, bird.guardFlash - dt);
+  bird.veiled = bird.veilLeft > 0;
 
-  if (bird.veilLeft > 0) {
-    bird.veilLeft -= dt;
-    if (bird.veilLeft <= 0) {
-      bird.veiled = false;
-      bird.veilCooldown = SPECS.veilCooldown;
-    }
-  }
-
-  if (controls.take('frenzy') && lightFrenzy(run.frenzy)) {
-    run.tutorial.used.frenzy = true;
-    events.frenzy = true;
-  }
-
-  if (controls.take('soar') && igniteSoar(run.soar)) {
-    run.tutorial.used.soar = true;
-    bird.veiled = false;
-    bird.veilLeft = 0;
-    events.soar = true;
-  }
-
-  if (controls.take('burst') && bird.burstCooldown <= 0 && !bird.veiled) {
-    bird.burstLeft = SPECS.burstTime;
-    bird.dodge = SPECS.burstTime + 0.12;
-    bird.burstCooldown = SPECS.burstCooldown;
-    run.tutorial.used.dash = true;
-    events.burst = true;
-  }
-
-  if (controls.take('veil') && bird.veilCooldown <= 0 && !bird.veiled && run.soar.active <= 0) {
-    bird.veiled = true;
-    bird.veilLeft = SPECS.veilTime * (besideCover(run, bird) ? 1.55 : 1);
-    run.tutorial.used.hide = true;
-    events.veil = true;
-  }
-
-  if (controls.take('lure') && run.power.lureCooldown <= 0 && run.decoys.length < 2) {
-    run.power.lureCooldown = SPECS.lureCooldown;
-    run.decoys.push({
-      x: Math.max(90, bird.x - 96),
-      y: clamp(bird.groundY + (run.random() - 0.5) * 90, SPECS.topEdge, SPECS.bottomEdge),
-      life: SPECS.lureLife,
-      phase: run.random() * Math.PI * 2
-    });
-    run.tutorial.used.decoy = true;
-    events.lure = true;
-  }
-
-  const direction = directionFrom(controls, bird, run);
-  if (direction.x || direction.y) run.tutorial.used.move = true;
-
-  const inAir = run.soar.active > 0 || run.soar.lift > 1;
+  const horizontal = (controls.isDown('right') ? 1 : 0) - (controls.isDown('left') ? 1 : 0);
+  const vertical = (controls.isDown('down') ? 1 : 0) - (controls.isDown('up') ? 1 : 0);
   const slow = bird.veiled ? 0.3 : 1;
-  const boosting = bird.burstLeft > 0 || inAir;
-  const targetX = direction.x * SPECS.steerX * slow * (boosting ? 1.12 : 1)
-    + (bird.burstLeft > 0 ? SPECS.burstPush : 0)
-    + (inAir ? 96 : 0);
-  const targetY = direction.y * SPECS.steerY * slow * (inAir ? 0.55 : 1);
-  bird.vx = easeTo(bird.vx, targetX, boosting ? 24 : 14, dt);
-  bird.vy = easeTo(bird.vy, targetY, inAir ? 8 : 13, dt);
-  bird.x = clamp(bird.x + bird.vx * dt, SPECS.leftEdge, SPECS.rightEdge);
-  bird.groundY = clamp(bird.groundY + bird.vy * dt, SPECS.topEdge, SPECS.bottomEdge);
+  const air = run.soar.lift > 30;
+  const push = bird.burstLeft > 0 ? 370 : 0;
+  const rush = run.rush.active > 0 ? 470 : 0;
+  const cackle = run.cackle.active > 0 ? 130 : 0;
+  const targetX = horizontal * SPECS.birdSpeedX * slow + push + rush + cackle;
+  const targetY = vertical * SPECS.birdSpeedY * slow * (air ? 0.55 : 1);
+
+  bird.vx = easeTo(bird.vx, targetX, horizontal || push || rush || cackle ? 24 : 15, dt);
+  bird.vy = easeTo(bird.vy, targetY, vertical ? 14 : 10, dt);
+  bird.x = clamp(bird.x + bird.vx * dt, SPECS.birdXMin, SPECS.birdXMax);
+  bird.groundY = clamp(bird.groundY + bird.vy * dt, SPECS.birdYMin, SPECS.birdYMax);
   bird.y = bird.groundY - run.soar.lift;
-  bird.lean = easeTo(bird.lean, clamp(bird.vx / 720, -0.6, 0.6), 9, dt);
-  bird.wing += dt * (inAir ? 17 : Math.abs(bird.vx) + Math.abs(bird.vy) > 35 ? 8 : 2.6);
-  bird.stride += dt * (Math.abs(bird.vx) + Math.abs(bird.vy) > 35 ? 12 : 3);
-  return events;
+  bird.lean = easeTo(bird.lean, clamp(bird.vx / 900, -0.62, 0.62), 9, dt);
+  bird.wing += dt * (6 + Math.abs(bird.vx) / 130 + (run.soar.active > 0 ? 8 : 0));
+  bird.stride += dt * (4 + Math.abs(bird.vy) / 110 + run.speed * 0.18);
+  bird.bob += dt * (3.2 + run.speed * 0.24);
 }

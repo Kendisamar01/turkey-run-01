@@ -1,152 +1,83 @@
 import { HUES, SPECS } from '../config.js';
-import { ellipse, label, meter, pill, rounded, text } from './draw-utils.js';
+import { featherShape, label, meterBar, panel, roundRect, star } from './draw-utils.js';
 
-function feathers(ctx, x, y, count) {
-  for (let index = 0; index < SPECS.feathers; index += 1) {
-    ctx.globalAlpha = index < count ? 1 : 0.22;
+function scorePanel(ctx, run, x, y, w, h, compact) {
+  panel(ctx, x, y, w, h, 'rgba(24,14,21,0.82)', 'rgba(255,243,214,0.22)', 12);
+  label(ctx, 'SCORE', x + 14, y + (compact ? 16 : 20), compact ? 10 : 12, HUES.creamDim, 'left', true);
+  label(ctx, String(Math.round(run.score)).padStart(6, '0'), x + 14, y + (compact ? 38 : 52), compact ? 26 : 34, HUES.goldLight, 'left', true);
+  if (!compact) label(ctx, `BEST ${String(Math.round(run.best)).padStart(6, '0')}`, x + 15, y + 78, 13, HUES.creamDim, 'left');
+}
+
+function progressPanel(ctx, run, x, y, w, h, compact) {
+  panel(ctx, x, y, w, h, 'rgba(24,14,21,0.82)', 'rgba(255,243,214,0.22)', 12);
+  label(ctx, run.scene.name, x + 14, y + (compact ? 16 : 22), compact ? 11 : 14, run.scene.accent, 'left', true);
+  label(ctx, `${Math.floor(run.distance)} / ${SPECS.finish} m`, x + w - 14, y + (compact ? 16 : 22), compact ? 11 : 13, HUES.creamDim, 'right');
+  meterBar(ctx, x + 14, y + (compact ? 30 : 46), w - 28, compact ? 10 : 14, run.progress, HUES.gold, 'rgba(255,243,214,0.12)');
+  if (!compact) label(ctx, run.scene.note, x + 14, y + 78, 12, HUES.creamDim, 'left');
+}
+
+function livesPanel(ctx, run, x, y, w, h, compact) {
+  panel(ctx, x, y, w, h, 'rgba(24,14,21,0.82)', 'rgba(255,243,214,0.22)', 12);
+  label(ctx, compact ? 'LIVES' : 'FEATHERS', x + 12, y + (compact ? 15 : 20), compact ? 10 : 12, HUES.creamDim, 'left', true);
+  for (let i = 0; i < 4; i += 1) {
     ctx.save();
-    ctx.translate(x + index * 24, y);
-    ctx.rotate(-0.38);
-    ellipse(ctx, 0, 0, 8, 15, HUES.cream);
-    ctx.strokeStyle = HUES.pumpkin;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(0, -12);
-    ctx.lineTo(0, 12);
-    ctx.stroke();
+    ctx.translate(x + 26 + i * (compact ? 20 : 28), y + (compact ? 35 : 50));
+    ctx.rotate(-0.2 + i * 0.12);
+    featherShape(ctx, compact ? 10 : 14, i < run.lives ? HUES.featherLight : 'rgba(255,243,214,0.16)', i < run.lives ? '#6e3227' : null);
     ctx.restore();
   }
-  ctx.globalAlpha = 1;
-}
-
-function energyCard(ctx, x, y, w, title, detail, amount, active, color, compact) {
-  rounded(ctx, x, y + 4, w, compact ? 42 : 64, compact ? 14 : 18);
-  ctx.fillStyle = 'rgba(43, 26, 32, 0.36)';
-  ctx.fill();
-  rounded(ctx, x, y, w, compact ? 42 : 64, compact ? 14 : 18);
-  ctx.fillStyle = 'rgba(43, 26, 32, 0.74)';
-  ctx.fill();
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = active ? color : 'rgba(255, 243, 216, 0.14)';
-  ctx.stroke();
-  label(ctx, title, x + 12, y + (compact ? 13 : 20), compact ? 12 : 14, active ? color : HUES.cream);
-  if (!compact) text(ctx, detail, x + w - 16, y + 20, 11, HUES.paper, 'right', 700);
-  meter(ctx, x + 12, y + (compact ? 27 : 40), w - 24, compact ? 8 : 11, amount,
-    'rgba(255, 242, 212, 0.16)', color, HUES.flour);
-}
-
-function compactHud(ctx, run, ui) {
-  const x = ui.x + 12;
-  const y = ui.y + 10;
-  const w = ui.w - 24;
-  rounded(ctx, x, y + 5, w, 92, 18);
-  ctx.fillStyle = 'rgba(43, 26, 32, 0.38)';
-  ctx.fill();
-  rounded(ctx, x, y, w, 92, 18);
-  ctx.fillStyle = 'rgba(43, 26, 32, 0.76)';
-  ctx.fill();
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = 'rgba(245, 194, 92, 0.44)';
-  ctx.stroke();
-  label(ctx, String(Math.floor(run.score)).padStart(5, '0'), x + 14, y + 24, 25, HUES.cream);
-  text(ctx, `BEST ${Math.floor(Math.max(run.best, run.score))}`, x + 14, y + 51, 11, HUES.gold, 'left', 700);
-  text(ctx, `${Math.floor(run.distance)}/${SPECS.goal} m`, x + w - 14, y + 24, 12, HUES.cream, 'right', 800);
-  feathers(ctx, x + w - 110, y + 55, run.lives);
-  meter(ctx, x + 14, y + 78, w - 28, 8, run.progress,
-    'rgba(255, 242, 212, 0.16)', HUES.gold, HUES.flame);
-
-  const frenzyActive = run.frenzy.active > 0;
-  energyCard(ctx, x, y + 108, w,
-    frenzyActive ? `FRENZY ${run.frenzy.active.toFixed(1)}s`
-      : run.frenzy.ready ? 'FRENZY READY · G' : 'GOBBLE FRENZY',
-    '', frenzyActive ? run.frenzy.active / SPECS.frenzyTime : run.frenzy.charge / SPECS.frenzyCost,
-    frenzyActive || run.frenzy.ready, HUES.streak, true);
-
-  const soarActive = run.soar.active > 0;
-  energyCard(ctx, x, y + 156, w,
-    soarActive ? `SOARING ${run.soar.active.toFixed(1)}s`
-      : run.soar.ready ? 'SOAR READY · X' : 'CIDER SOAR',
-    '', soarActive ? run.soar.active / SPECS.soarTime : run.soar.charge / SPECS.soarCost,
-    soarActive || run.soar.ready, HUES.ciderLight, true);
-
-  if (run.streak.count > 0) {
-    rounded(ctx, x, y + 204, w, 42, 14);
-    ctx.fillStyle = 'rgba(43, 26, 32, 0.7)';
-    ctx.fill();
-    label(ctx, `STREAK ×${run.streak.count}`, x + 12, y + 218, 12, HUES.streak);
-    text(ctx, `${run.streak.mult.toFixed(2)}× SCORE`, x + w - 12, y + 218, 12, HUES.cream, 'right', 800);
-    meter(ctx, x + 12, y + 232, w - 24, 8, run.streak.left / SPECS.streakWindow,
-      'rgba(255, 242, 212, 0.16)', HUES.streak, HUES.flame);
+  if (!compact) {
+    label(ctx, `STREAK ${run.streak.count}`, x + w - 14, y + 30, 13, HUES.creamDim, 'right', true);
+    label(ctx, `${run.streak.mult.toFixed(1)}x`, x + w - 14, y + 62, 28, HUES.goldLight, 'right', true);
+  } else {
+    label(ctx, `${run.streak.mult.toFixed(1)}x`, x + w - 12, y + 35, 18, HUES.goldLight, 'right', true);
   }
 }
 
-function wideHud(ctx, run, ui) {
-  rounded(ctx, ui.x + 18, ui.y + 14, 304, 96, 22);
-  ctx.fillStyle = 'rgba(43, 26, 32, 0.72)';
-  ctx.fill();
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = 'rgba(245, 194, 92, 0.4)';
-  ctx.stroke();
-  label(ctx, String(Math.floor(run.score)).padStart(6, '0'), ui.x + 38, ui.y + 44, 34, HUES.cream);
-  text(ctx, `BEST ${Math.floor(Math.max(run.best, run.score))}`, ui.x + 40, ui.y + 78, 15, HUES.gold, 'left', 700);
-
-  rounded(ctx, ui.x + ui.w - 322, ui.y + 14, 304, 96, 22);
-  ctx.fillStyle = 'rgba(43, 26, 32, 0.72)';
-  ctx.fill();
-  ctx.stroke();
-  text(ctx, `${Math.floor(run.distance)} / ${SPECS.goal} m`, ui.x + ui.w - 302, ui.y + 42, 18, HUES.cream, 'left', 800);
-  meter(ctx, ui.x + ui.w - 302, ui.y + 66, 264, 12, run.progress,
-    'rgba(255, 242, 212, 0.16)', HUES.gold, HUES.flame);
-  text(ctx, run.scene.name, ui.x + ui.w - 38, ui.y + 90, 13, run.scene.tint, 'right', 800);
-
-  rounded(ctx, ui.x + ui.w / 2 - 170, ui.y + 14, 340, 62, 18);
-  ctx.fillStyle = 'rgba(43, 26, 32, 0.72)';
-  ctx.fill();
-  ctx.stroke();
-  label(ctx, `STREAK ×${run.streak.count}`, ui.x + ui.w / 2 - 154, ui.y + 35, 14, HUES.streak);
-  text(ctx, `${run.streak.mult.toFixed(2)}× SCORE`, ui.x + ui.w / 2 + 154, ui.y + 35, 13, HUES.cream, 'right', 800);
-  meter(ctx, ui.x + ui.w / 2 - 154, ui.y + 54, 308, 10, run.streak.left / SPECS.streakWindow,
-    'rgba(255, 242, 212, 0.16)', HUES.streak, HUES.flame);
-
-  rounded(ctx, ui.x + 18, ui.y + 122, 236, 52, 18);
-  ctx.fillStyle = 'rgba(43, 26, 32, 0.68)';
-  ctx.fill();
-  ctx.stroke();
-  feathers(ctx, ui.x + 36, ui.y + 148, run.lives);
-  text(ctx, 'FEATHERS', ui.x + 132, ui.y + 148, 12, HUES.cream, 'left', 700);
-
-  const frenzyActive = run.frenzy.active > 0;
-  energyCard(ctx, ui.x + 18, ui.y + 188, 320,
-    frenzyActive ? `GOBBLE FRENZY ${run.frenzy.active.toFixed(1)}s`
-      : run.frenzy.ready ? 'FRENZY READY · G' : 'GOBBLE FRENZY',
-    frenzyActive ? 'TRIPLE POINTS' : 'CORN BUILDS CHARGE',
-    frenzyActive ? run.frenzy.active / SPECS.frenzyTime : run.frenzy.charge / SPECS.frenzyCost,
-    frenzyActive || run.frenzy.ready, HUES.streak, false);
-
-  const soarActive = run.soar.active > 0;
-  energyCard(ctx, ui.x + 18, ui.y + 258, 320,
-    soarActive ? `CIDER SOAR ${run.soar.active.toFixed(1)}s`
-      : run.soar.ready ? 'SOAR READY · X' : 'CIDER SOAR',
-    soarActive ? 'ABOVE THE CHAOS' : 'FLASKS + STREAK BUILD CHARGE',
-    soarActive ? run.soar.active / SPECS.soarTime : run.soar.charge / SPECS.soarCost,
-    soarActive || run.soar.ready, HUES.ciderLight, false);
-
-  const chips = [];
-  if (run.power.golden > 0) chips.push({ title: `GOLD ${run.power.golden.toFixed(1)}s`, color: HUES.gold });
-  if (run.bird.guard > 0) chips.push({ title: 'SHIELD', color: HUES.mint });
-  if (run.bird.veiled) chips.push({ title: 'HIDDEN', color: HUES.sage });
-  if (run.soar.lift > 20) chips.push({ title: 'AIRBORNE', color: HUES.ciderLight });
-  if (run.power.lureCooldown > 0) chips.push({ title: `DECOY ${run.power.lureCooldown.toFixed(1)}s`, color: HUES.cream });
-  chips.slice(0, 6).forEach((chip, index) => {
-    const px = ui.x + 18 + (index % 3) * 108;
-    const py = ui.y + 328 + Math.floor(index / 3) * 32;
-    pill(ctx, px, py, 102, 24, 'rgba(43, 26, 32, 0.66)', chip.color, 12);
-    text(ctx, chip.title, px + 51, py + 12, 10, chip.color, 'center', 800);
-  });
+function meterCard(ctx, x, y, w, h, title, value, active, color, compact) {
+  panel(ctx, x, y, w, h, 'rgba(24,14,21,0.78)', active > 0 ? color : 'rgba(255,243,214,0.18)', 10);
+  label(ctx, title, x + 12, y + (compact ? 13 : 18), compact ? 10 : 12, active > 0 ? color : HUES.creamDim, 'left', true);
+  meterBar(ctx, x + 12, y + (compact ? 25 : 36), w - 24, compact ? 8 : 12, value, color, 'rgba(255,243,214,0.1)');
+  if (active > 0) {
+    label(ctx, `${active.toFixed(1)}s`, x + w - 12, y + (compact ? 13 : 18), compact ? 10 : 12, HUES.cream, 'right', true);
+  }
 }
 
 export function drawHud(ctx, run, ui) {
-  if (run.screen === 'title' || run.screen === 'end') return;
-  if (ui.w < 600) compactHud(ctx, run, ui);
-  else wideHud(ctx, run, ui);
+  const compact = ui.w < 600;
+  if (compact) {
+    scorePanel(ctx, run, 14, 14, 154, 60, true);
+    progressPanel(ctx, run, 178, 14, ui.w - 192, 60, true);
+    livesPanel(ctx, run, 14, 82, 154, 50, true);
+    meterCard(ctx, 178, 82, (ui.w - 192) / 3 - 4, 44, 'G', run.frenzy.charge / 100, run.frenzy.active, HUES.gold, true);
+    meterCard(ctx, 178 + (ui.w - 192) / 3, 82, (ui.w - 192) / 3 - 4, 44, 'X', run.soar.charge / 100, run.soar.active, HUES.rose, true);
+    meterCard(ctx, 178 + 2 * (ui.w - 192) / 3, 82, (ui.w - 192) / 3 - 4, 44, 'V', run.cackle.charge / 100, run.cackle.active, HUES.goldLight, true);
+    if (run.rush.active > 0) meterBar(ctx, 14, 140, ui.w - 28, 6, run.rush.active / SPECS.rushTime, HUES.pepper, 'rgba(255,243,214,0.1)');
+  } else {
+    scorePanel(ctx, run, 28, 24, 260, 96, false);
+    progressPanel(ctx, run, 308, 24, 420, 96, false);
+    livesPanel(ctx, run, 982, 24, 270, 96, false);
+    meterCard(ctx, 28, 132, 210, 70, 'GOBBLE FRENZY · G', run.frenzy.charge / 100, run.frenzy.active, HUES.gold, false);
+    meterCard(ctx, 250, 132, 210, 70, 'CIDER SOAR · X', run.soar.charge / 100, run.soar.active, HUES.rose, false);
+    meterCard(ctx, 472, 132, 210, 70, 'CACKLE BLAST · V', run.cackle.charge / 100, run.cackle.active, HUES.goldLight, false);
+    if (run.rush.active > 0) meterCard(ctx, 694, 132, 190, 70, 'CHILI RUSH', run.rush.active / SPECS.rushTime, run.rush.active, HUES.pepper, false);
+    const chips = [];
+    if (run.bird.guard > 0) chips.push(['SHIELD', HUES.shield]);
+    if (run.power.golden > 0) chips.push([`GOLDEN ${run.power.golden.toFixed(1)}`, HUES.gold]);
+    if (run.decoys.length > 0) chips.push([`DECOY x${run.decoys.length}`, HUES.featherLight]);
+    if (run.streak.note) chips.push([run.streak.note, HUES.cream]);
+    let chipX = 982;
+    for (const [text, color] of chips.slice(0, 4)) {
+      const width = Math.min(250, text.length * 9 + 24);
+      roundRect(ctx, chipX, 132, width, 30, 8);
+      ctx.fillStyle = 'rgba(24,14,21,0.78)';
+      ctx.fill();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      label(ctx, text, chipX + width / 2, 147, 12, color, 'center', true);
+      chipX += width + 8;
+      if (chipX > 1180) break;
+    }
+  }
 }

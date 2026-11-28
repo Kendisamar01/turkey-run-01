@@ -1,132 +1,129 @@
-import { HUES, MENU } from '../config.js';
-import { button, label, panel, pill, star, text } from './draw-utils.js';
+import { HUES, MENU, SPECS } from '../config.js';
+import { drawTurkey } from './actors.js';
+import { circle, glowLabel, label, leaf, panel, star, strokeLine } from './draw-utils.js';
 
-function logo(ctx, x, y, clock) {
-  const bob = Math.sin(clock * 2.4) * 7;
-  ctx.save();
-  ctx.translate(x, y + bob);
-  const glow = ctx.createRadialGradient(0, 0, 12, 0, 0, 122);
-  glow.addColorStop(0, 'rgba(243, 189, 87, 0.5)');
-  glow.addColorStop(1, 'rgba(243, 189, 87, 0)');
-  ctx.fillStyle = glow;
-  ctx.fillRect(-124, -124, 248, 248);
-  star(ctx, -4, -6, 12, 84, 68, 'rgba(43, 26, 32, 0.32)', clock * 0.16);
-  ctx.beginPath();
-  ctx.ellipse(-10, 4, 60, 52, -0.08, 0, Math.PI * 2);
-  ctx.fillStyle = '#d8a24a';
-  ctx.fill();
-  ctx.beginPath();
-  ctx.ellipse(6, 6, 46, 42, -0.08, 0, Math.PI * 2);
-  ctx.fillStyle = '#e7b65d';
-  ctx.fill();
-  ctx.beginPath();
-  ctx.moveTo(34, -46);
-  ctx.lineTo(84, -28);
-  ctx.lineTo(40, -14);
-  ctx.closePath();
-  ctx.fillStyle = HUES.pumpkin;
-  ctx.fill();
-  ctx.beginPath();
-  ctx.arc(40, -28, 30, 0, Math.PI * 2);
-  ctx.fillStyle = HUES.cream;
-  ctx.fill();
-  ctx.beginPath();
-  ctx.arc(54, -29, 6, 0, Math.PI * 2);
-  ctx.fillStyle = HUES.ink;
-  ctx.fill();
-  ctx.restore();
+function titleBird(run, clock) {
+  return {
+    x: 640, y: 412 + Math.sin(clock * 1.8) * 7, groundY: 412 + Math.sin(clock * 1.8) * 7,
+    vx: 30, vy: 0, veiled: false, veilLeft: 0, burstLeft: 0, dodge: 0, grace: 0,
+    guard: 0, guardFlash: 0, lean: 0.08, wing: clock * 7, stride: clock * 3, bob: clock * 3.2
+  };
 }
 
-const ROWS = Object.freeze([
-  ['MOVE', 'Arrows / WASD', 'Dodge between lanes'],
-  ['HIDE', 'Space', 'Vanish beside cover'],
-  ['DASH', 'Shift', 'Slip through the net'],
-  ['DECOY', 'F', 'Send the farmer after a fake'],
-  ['FRENZY', 'G', 'Full meter · triple points'],
-  ['SOAR', 'X', 'Full meter · rise above danger']
-]);
-
-function wideTitle(ctx, run, clock, ui) {
-  panel(ctx, ui.x + 100, ui.y + 64, ui.w - 200, ui.h - 128, 'rgba(43, 26, 32, 0.86)', 'rgba(243, 189, 87, 0.72)');
-  logo(ctx, ui.x + 272, ui.y + 244, clock);
-  label(ctx, 'GOBBLE', ui.x + 402, ui.y + 160, 72, HUES.gold, 'left');
-  label(ctx, 'GETAWAY', ui.x + 402, ui.y + 236, 72, HUES.cream, 'left');
-  text(ctx, 'One turkey. One farmer. Nine hundred metres of bad decisions.',
-    ui.x + 406, ui.y + 292, 18, HUES.paper, 'left', 600);
-
-  ROWS.forEach((row, index) => {
-    const y = ui.y + 350 + index * 37;
-    const tint = row[0] === 'SOAR' ? HUES.ciderLight : row[0] === 'FRENZY' ? HUES.streak : HUES.gold;
-    pill(ctx, ui.x + 406, y - 14, 118, 28, 'rgba(243, 189, 87, 0.14)', tint, 12);
-    text(ctx, row[0], ui.x + 465, y, 12, tint, 'center', 800);
-    text(ctx, row[1], ui.x + 544, y, 15, HUES.cream, 'left', 800);
-    text(ctx, row[2], ui.x + 696, y, 14, HUES.paper, 'left', 600);
-  });
-
-  button(ctx, MENU.begin, 'START THE ESCAPE', HUES.pumpkin, false, 27);
-  text(ctx, 'Corn fills frenzy · flasks fill soar · M mute · P pause · best saved on this device',
-    ui.x + ui.w / 2, ui.y + ui.h - 82, 13, HUES.paper, 'center', 600);
-}
-
-function compactTitle(ctx, run, clock, ui) {
-  panel(ctx, ui.x + 8, ui.y + 220, ui.w - 16, ui.h - 286, 'rgba(43, 26, 32, 0.88)', 'rgba(243, 189, 87, 0.7)');
-  logo(ctx, ui.x + ui.w / 2, ui.y + 278, clock);
-  label(ctx, 'GOBBLE', ui.x + ui.w / 2, ui.y + 342, 34, HUES.gold, 'center');
-  label(ctx, 'GETAWAY', ui.x + ui.w / 2, ui.y + 374, 34, HUES.cream, 'center');
-  const rows = [
-    'MOVE · arrows / drag',
-    'HIDE · Space     DASH · Shift',
-    'DECOY · F     FRENZY · G',
-    'SOAR · X  (fill the cider meter)',
-    'Corn builds streak · flasks build soar'
-  ];
-  rows.forEach((row, index) => {
-    text(ctx, row, ui.x + ui.w / 2, ui.y + 414 + index * 23, 11, index === 3 ? HUES.ciderLight : HUES.paper, 'center', 700);
-  });
-  button(ctx, { x: ui.x + 32, y: ui.y + ui.h - 150, w: ui.w - 64, h: 58 },
-    'TAP TO RUN', HUES.pumpkin, false, 24);
+function titleState(run) {
+  return {
+    power: { golden: 0 },
+    frenzy: { active: 0 },
+    soar: { active: 0, lift: 0 },
+    rush: { active: 0 },
+    cackle: { active: 0 }
+  };
 }
 
 export function drawTitle(ctx, run, clock, ui) {
-  if (ui.w < 600) compactTitle(ctx, run, clock, ui);
-  else wideTitle(ctx, run, clock, ui);
+  const compact = ui.w < 600;
+  const center = ui.w / 2;
+  const scale = compact ? 0.62 : 1;
+  ctx.save();
+  ctx.fillStyle = 'rgba(20,12,18,0.68)';
+  ctx.fillRect(0, 0, ui.w, 800);
+  for (let i = 0; i < 18; i += 1) {
+    const x = ((i * 137 + clock * (22 + i * 2)) % (ui.w + 80)) - 40;
+    const y = 90 + ((i * 83) % 620) + Math.sin(clock + i) * 14;
+    leaf(ctx, x, y, 7 + (i % 3) * 3, clock * 0.6 + i, i % 2 ? 'rgba(246,189,85,0.3)' : 'rgba(239,143,158,0.25)');
+  }
+  ctx.save();
+  ctx.translate(center - 640, compact ? 60 : 0);
+  ctx.scale(scale, scale);
+  glowLabel(ctx, 'THE GREAT', 640, 138, 44, HUES.cream, 'center', 12);
+  const bounce = Math.sin(clock * 2.2) * 5;
+  glowLabel(ctx, 'GOBBLE GETAWAY', 640, 210 + bounce, 82, HUES.goldLight, 'center', 28);
+  label(ctx, 'One turkey. One farmer. Nine hundred metres to freedom.', 640, 274, 21, HUES.creamDim, 'center');
+  drawTurkey(ctx, titleBird(run, clock), titleState(run), clock);
+  circle(ctx, 188, 362 + Math.sin(clock * 1.2) * 3, 34, '#8e6036', '#5b3c2a', 3);
+  roundRectBox(ctx, 164, 318, 48, 22, '#a87045');
+  label(ctx, '!', 188, 330, 26, HUES.bad, 'center', true);
+  star(ctx, 1052, 330, 12 + Math.sin(clock * 3) * 3, 5, 'rgba(246,189,85,0.75)');
+  star(ctx, 1090, 390, 8, 5, 'rgba(255,224,154,0.5)');
+  panel(ctx, 364, 500, 552, 116, 'rgba(24,14,21,0.78)', 'rgba(246,189,85,0.42)', 16);
+  label(ctx, 'MOVE  Arrows / WASD', 392, 528, 17, HUES.cream, 'left', true);
+  label(ctx, 'HIDE  Space', 392, 558, 17, HUES.cream, 'left', true);
+  label(ctx, 'DASH  Shift', 680, 528, 17, HUES.cream, 'left', true);
+  label(ctx, 'DECOY  F', 680, 558, 17, HUES.cream, 'left', true);
+  label(ctx, 'FRENZY G   SOAR X   CACKLE V   RUSH chili', 640, 594, 15, HUES.goldLight, 'center', true);
+  const pulse = 1 + Math.sin(clock * 4) * 0.04;
+  ctx.save();
+  ctx.translate(640, 660);
+  ctx.scale(pulse, pulse);
+  panel(ctx, -152, -30, 304, 60, 'rgba(246,189,85,0.94)', '#7a4d25', 16);
+  label(ctx, 'PRESS ENTER / TAP TO RUN', 0, 0, 21, HUES.ink, 'center', true);
+  ctx.restore();
+  label(ctx, `BEST ${String(Math.round(run.best)).padStart(6, '0')}`, 640, 736, 16, HUES.creamDim, 'center', true);
+  ctx.restore();
+  ctx.restore();
+}
+
+function roundRectBox(ctx, x, y, w, h, fill) {
+  ctx.beginPath();
+  ctx.moveTo(x, y + 6);
+  ctx.quadraticCurveTo(x, y, x + 6, y);
+  ctx.lineTo(x + w - 6, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + 6);
+  ctx.lineTo(x + w, y + h);
+  ctx.lineTo(x, y + h);
+  ctx.closePath();
+  ctx.fillStyle = fill;
+  ctx.fill();
 }
 
 export function drawPause(ctx, run, clock, ui) {
-  ctx.globalAlpha = 0.84;
-  ctx.fillStyle = HUES.ink;
-  ctx.fillRect(ui.x, ui.y, ui.w, ui.h);
-  ctx.globalAlpha = 1;
-  const w = ui.w < 600 ? ui.w - 36 : 470;
-  const h = ui.w < 600 ? 250 : 244;
-  const x = ui.x + (ui.w - w) / 2;
-  const y = ui.y + (ui.h - h) / 2;
-  panel(ctx, x, y, w, h, 'rgba(65, 36, 58, 0.96)', HUES.gold);
-  label(ctx, 'PAUSED', ui.x + ui.w / 2, y + 58, ui.w < 600 ? 34 : 48, HUES.gold, 'center');
-  text(ctx, 'Take a breath. The farmer will wait. Almost.',
-    ui.x + ui.w / 2, y + 106, ui.w < 600 ? 12 : 16, HUES.cream, 'center', 600);
-  button(ctx, { x: ui.x + ui.w / 2 - 120, y: y + 132, w: 240, h: 54 },
-    'KEEP RUNNING', HUES.pumpkin, false, 24);
-  text(ctx, 'R starts a fresh run', ui.x + ui.w / 2, y + 214, 12, HUES.paper, 'center', 700);
+  const compact = ui.w < 600;
+  const center = ui.w / 2;
+  ctx.save();
+  ctx.fillStyle = 'rgba(20,12,18,0.7)';
+  ctx.fillRect(0, 0, ui.w, 800);
+  const width = compact ? ui.w - 40 : 460;
+  panel(ctx, center - width / 2, 280, width, 236, 'rgba(30,18,26,0.94)', HUES.gold, 18);
+  glowLabel(ctx, 'PAUSED', center, 342, compact ? 42 : 56, HUES.goldLight, 'center', 20);
+  label(ctx, `SCORE ${Math.round(run.score)}`, center, 410, compact ? 15 : 19, HUES.cream, 'center', true);
+  const pulse = 1 + Math.sin(clock * 4) * 0.03;
+  ctx.save();
+  ctx.translate(center, 478);
+  ctx.scale(pulse, pulse);
+  panel(ctx, -140, -25, 280, 50, 'rgba(246,189,85,0.9)', '#7a4d25', 12);
+  label(ctx, 'P / ENTER  RESUME', 0, 0, compact ? 12 : 16, HUES.ink, 'center', true);
+  ctx.restore();
+  label(ctx, 'R  restart   ·   M  sound', center, 528, 14, HUES.creamDim, 'center');
+  ctx.restore();
 }
 
-export function drawEnd(ctx, run, ui) {
-  const won = run.result === 'escaped';
-  const w = ui.w < 600 ? ui.w - 24 : 580;
-  const h = ui.w < 600 ? 286 : 300;
-  const x = ui.x + (ui.w - w) / 2;
-  const y = ui.y + (ui.h - h) / 2 - 22;
-  panel(ctx, x, y, w, h, 'rgba(43, 26, 32, 0.9)', won ? HUES.gold : HUES.danger);
-  label(ctx, won ? 'FREEDOM!' : 'TURKEY ROASTED', ui.x + ui.w / 2, y + 56,
-    ui.w < 600 ? 30 : 46, won ? HUES.gold : HUES.danger, 'center');
-  text(ctx, won ? 'Nobody is having turkey tonight' : 'The table is set. Try again.',
-    ui.x + ui.w / 2, y + 100, ui.w < 600 ? 12 : 16, HUES.cream, 'center', 700);
-  label(ctx, String(Math.floor(run.score)).padStart(6, '0'), ui.x + ui.w / 2, y + 148,
-    ui.w < 600 ? 34 : 46, HUES.cream, 'center');
-  text(ctx, `BEST ${Math.floor(Math.max(run.best, run.score))} · ${Math.floor(run.distance)} m · ${run.corns} corn · ${run.dodges} close calls`,
-    ui.x + ui.w / 2, y + 190, ui.w < 600 ? 10 : 13, HUES.paper, 'center', 700);
-  text(ctx, `SOAR ×${run.soar.uses} · FRENZY ×${run.frenzy.uses} · PEAK STREAK ×${run.streak.peak}`,
-    ui.x + ui.w / 2, y + 214, ui.w < 600 ? 10 : 13, HUES.ciderLight, 'center', 700);
-  button(ctx, { x: ui.x + ui.w / 2 - 130, y: y + h - 66, w: 260, h: 52 },
-    'RUN AGAIN', HUES.pumpkin, false, 23);
+export function drawEnd(ctx, run, clock, ui) {
+  const compact = ui.w < 600;
+  const center = ui.w / 2;
+  const escaped = run.result === 'escaped';
+  const accent = escaped ? HUES.goldLight : HUES.bad;
+  ctx.save();
+  ctx.fillStyle = 'rgba(20,12,18,0.76)';
+  ctx.fillRect(0, 0, ui.w, 800);
+  const width = compact ? ui.w - 28 : 620;
+  const x = center - width / 2;
+  panel(ctx, x, 176, width, compact ? 448 : 444, 'rgba(28,17,25,0.94)', accent, 20);
+  glowLabel(ctx, escaped ? 'FREEDOM!' : 'CAUGHT!', center, compact ? 236 : 238, compact ? 52 : 76, accent, 'center', 24);
+  label(ctx, escaped ? 'You escaped the Thanksgiving table' : 'The farmer carried you to the kitchen', center, compact ? 280 : 294, compact ? 13 : 18, HUES.creamDim, 'center');
+  glowLabel(ctx, String(Math.round(run.score)).padStart(6, '0'), center, compact ? 344 : 368, compact ? 42 : 60, HUES.goldLight, 'center', 18);
+  label(ctx, `BEST ${Math.round(run.best)}`, center, compact ? 380 : 412, compact ? 13 : 16, HUES.creamDim, 'center', true);
+  const lines = [
+    `${SPECS.finish} m  ·  ${run.corns} corn  ·  ${run.dodges} close calls`,
+    `PEAK STREAK x${run.streak.peak}  ·  ${run.smashes} smashes`,
+    `FRENZY ${run.frenzy.uses}  ·  SOAR ${run.soar.uses}  ·  CACKLE ${run.cackle.uses}  ·  RUSH ${run.rush.uses}`
+  ];
+  lines.forEach((line, index) => label(ctx, line, center, (compact ? 418 : 462) + index * (compact ? 26 : 30), compact ? 11 : 15, HUES.cream, 'center', index === 2));
+  const pulse = 1 + Math.sin(clock * 4) * 0.035;
+  ctx.save();
+  ctx.translate(center, compact ? 548 : 580);
+  ctx.scale(pulse, pulse);
+  panel(ctx, -148, -26, 296, 52, 'rgba(246,189,85,0.93)', '#7a4d25', 14);
+  label(ctx, 'R / TAP  RUN AGAIN', 0, 0, compact ? 14 : 18, HUES.ink, 'center', true);
+  ctx.restore();
+  ctx.restore();
 }

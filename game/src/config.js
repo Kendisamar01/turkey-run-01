@@ -1,120 +1,172 @@
-export const VIEW = Object.freeze({ width: 1280, height: 800, horizon: 510, ground: 700 });
+export const VIEW = Object.freeze({ width: 1280, height: 800, horizon: 500, floor: 700 });
 
 export const HUES = Object.freeze({
-  ink: '#271820',
-  cream: '#fff3d8',
-  paper: '#f7e2b8',
-  pumpkin: '#ea7a38',
-  ember: '#cf4b2f',
-  gold: '#f5c25c',
-  wheat: '#d9a44c',
-  rust: '#a94a30',
-  plum: '#402339',
-  dusk: '#704057',
-  sage: '#88a06f',
-  pine: '#3c5949',
-  denim: '#405a7b',
-  copper: '#b9703f',
-  steel: '#cbd6d4',
-  danger: '#ff6559',
-  steam: '#e2f0eb',
-  lantern: '#ffeaa8',
-  flame: '#ffb571',
-  streak: '#ffd470',
-  mint: '#aad9a4',
-  flour: '#fffaf0',
-  cider: '#c66aa6',
-  ciderLight: '#f0a8d0'
+  night: '#1b1018',
+  plum: '#2b1826',
+  plumLight: '#43253c',
+  cream: '#fff3d6',
+  creamDim: '#d9c8ad',
+  gold: '#f6bd55',
+  goldLight: '#ffe09a',
+  amber: '#e98b36',
+  rust: '#b85434',
+  leaf: '#cf6a32',
+  leafDeep: '#8d3529',
+  moss: '#65743a',
+  wheat: '#d9a65a',
+  feather: '#b45b38',
+  featherLight: '#e89b62',
+  farmer: '#54708a',
+  farmerDark: '#31465e',
+  denim: '#5b7590',
+  skin: '#d99c72',
+  metal: '#aeb7bd',
+  metalDark: '#66727b',
+  oven: '#4c3136',
+  ovenGlow: '#ff8e42',
+  steam: '#cfe1dc',
+  rose: '#ef8f9e',
+  cider: '#e2a24b',
+  pepper: '#d8463d',
+  shield: '#e4a94e',
+  good: '#93c26b',
+  bad: '#ef6a5e',
+  ink: '#140d14'
 });
 
 export const SPECS = Object.freeze({
   step: 1 / 60,
-  goal: 900,
-  cruise: 12,
-  climb: 5.4,
-  topSpeed: 19.5,
-  drift: 430,
-  driftGain: 150,
-  steerX: 470,
-  steerY: 370,
-  leftEdge: 120,
-  rightEdge: 820,
-  topEdge: 315,
-  bottomEdge: 660,
-  feathers: 4,
-  grace: 1.8,
-  veilTime: 2.3,
+  finish: 900,
+  startSpeed: 12.4,
+  speedGain: 6.2,
+  maxSpeed: 20.6,
+  startDrift: 440,
+  driftGain: 160,
+  scorePerMetre: 25,
+
+  birdXMin: 118,
+  birdXMax: 828,
+  birdYMin: 314,
+  birdYMax: 662,
+  birdSpeedX: 480,
+  birdSpeedY: 382,
+
+  veilTime: 2.4,
+  veilCover: 1.65,
   veilCooldown: 3,
-  burstTime: 0.36,
-  burstCooldown: 1.8,
-  burstPush: 360,
-  lureCooldown: 5.8,
-  lureLife: 3.4,
-  lureReach: 580,
-  goldTime: 7,
-  goldFactor: 2,
-  frenzyCost: 100,
-  frenzyTime: 4.8,
-  frenzyFactor: 3,
-  soarCost: 100,
-  soarTime: 3.6,
-  soarLift: 156,
-  soarFactor: 1.5,
-  flaskCharge: 45,
-  farmerStart: -270,
-  farmerLeft: -285,
-  farmerRight: 330,
-  farmerWalk: 185,
-  farmerRun: 260,
-  farmerLunge: 398,
-  farmerSeek: 150,
-  farmerEyes: 620,
-  farmerRecall: 2.6,
-  farmerGrab: 42,
-  metrePoints: 24,
-  cobPoints: 160,
-  dodgePoints: 95,
-  streakWindow: 5,
-  streakCap: 12,
-  panSpeed: 210,
-  rollerSpeed: 260,
-  steamWarn: 1.1,
-  steamBlast: 0.85,
-  steamCycle: 3,
-  steamReach: 250,
-  coachTime: 18,
-  introTime: 3.4,
+  burstTime: 0.4,
+  burstCooldown: 1.75,
+  dodgeTime: 0.52,
+  decoyCooldown: 5.4,
+  decoyLife: 3.8,
+  decoyMax: 2,
+
+  frenzyTime: 5,
+  soarTime: 3.9,
+  rushTime: 2.5,
+  cackleTime: 3.1,
+
+  streakWindow: 5.4,
+  streakCap: 15,
+  grace: 1.9,
+  guardFlash: 1.25,
+  intro: 3.2,
+  coach: 19,
   freeze: 0.075,
-  particleCap: 260,
-  phoneWidth: 560,
-  pulseRange: 270
+  particleCap: 280,
+
+  farmerWalk: 190,
+  farmerChase: 272,
+  farmerPressure: 22,
+  farmerLunge: 410,
+  farmerLungeWait: 9,
+  farmerGrab: 44,
+  sight: 650,
+  sightDodge: 230,
+
+  pickupRadius: 64,
+  nearRadius: 116,
+  smashReach: 200,
+  smashBand: 138,
+
+  spawnLow: 1.48,
+  spawnHigh: 2.08,
+  spawnLowGain: 0.46,
+  spawnHighGain: 0.5,
+  waveFrom: 240,
+  waveLow: 8.4,
+  waveHigh: 11.4,
+  ovenFrom: 600,
+  ovenLow: 6.4,
+  ovenHigh: 8.6,
+  steamFrom: 640,
+  steamLow: 5.1,
+  steamHigh: 7.2,
+  rollerFrom: 710,
+  rollerLow: 7,
+  rollerHigh: 9.4,
+  flaskFrom: 140,
+  flaskLow: 9,
+  flaskHigh: 12,
+  pepperFrom: 360,
+  pepperLow: 12,
+  pepperHigh: 16
 });
 
 export const SCENES = Object.freeze([
-  Object.freeze({ id: 'farmyard', name: 'AUTUMN FARMYARD', from: 0, to: 300, tint: '#f5c25c', note: 'Corn · hay · a farmer with a net' }),
-  Object.freeze({ id: 'barnyard', name: 'LANTERN BARN', from: 300, to: 600, tint: '#ea7a38', note: 'Knives · pans · flying pies' }),
-  Object.freeze({ id: 'kitchen', name: 'THE KITCHEN', from: 600, to: 900, tint: '#ff6559', note: 'Ovens · steam · rolling pins' })
+  {
+    id: 'farmyard',
+    name: 'AUTUMN FARMYARD',
+    note: 'The orchard is awake. Run!',
+    from: 0,
+    skyTop: '#57314b',
+    skyBottom: '#c36a43',
+    ground: '#6d4a32',
+    accent: '#e9a85c'
+  },
+  {
+    id: 'barn',
+    name: 'LANTERN BARN',
+    note: 'Lanterns, hay and hungry eyes.',
+    from: 300,
+    skyTop: '#2f1b30',
+    skyBottom: '#8a4a35',
+    ground: '#59382b',
+    accent: '#f2b767'
+  },
+  {
+    id: 'kitchen',
+    name: 'THE KITCHEN',
+    note: 'Ovens! Knives! Do not become dinner.',
+    from: 600,
+    skyTop: '#281722',
+    skyBottom: '#70403b',
+    ground: '#513038',
+    accent: '#f0a15a'
+  }
 ]);
 
 export const MENU = Object.freeze({
-  begin: Object.freeze({ x: 470, y: 596, w: 340, h: 70 }),
-  again: Object.freeze({ x: 470, y: 628, w: 340, h: 66 })
+  start: { x: 512, y: 558, w: 256, h: 58 },
+  resume: { x: 512, y: 506, w: 256, h: 54 },
+  again: { x: 512, y: 612, w: 256, h: 54 }
 });
 
-export const RECORD_KEY = 'gobble-getaway.record.v6';
-
-export function sceneAt(metres) {
-  for (let index = SCENES.length - 1; index >= 0; index -= 1) {
-    if (metres >= SCENES[index].from) return SCENES[index];
-  }
-  return SCENES[0];
-}
-
-export function streakFactor(tally) {
-  const steps = Math.floor(Math.min(SPECS.streakCap, tally) / 3);
-  return 1 + Math.min(3, steps * 0.45);
-}
+export const RECORD_KEY = 'gobble-getaway.record.v8';
 
 export function clamp(value, low, high) {
   return value < low ? low : value > high ? high : value;
+}
+
+export function sceneAt(distance) {
+  let index = 0;
+  for (let i = 1; i < SCENES.length; i += 1) {
+    if (distance >= SCENES[i].from) index = i;
+  }
+  return SCENES[index];
+}
+
+export function streakFactor(tally) {
+  const steps = Math.min(5, Math.floor(Math.min(SPECS.streakCap, tally) / 3));
+  return 1 + steps * 0.4;
 }

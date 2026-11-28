@@ -5,7 +5,7 @@ import { buildDossier } from './vendor/makefun-game.ts';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const out = process.env.MAKEFUN_OUTPUT_DIR || '/output';
-const requiredGameFiles = [
+const gameFiles = [
   'index.html',
   'style.css',
   'src/main.js',
@@ -14,8 +14,11 @@ const requiredGameFiles = [
   'src/tween.js',
   'src/input.js',
   'src/audio.js',
+  'src/husk-spin.js',
   'src/frenzy.js',
   'src/soar.js',
+  'src/rush.js',
+  'src/cackle.js',
   'src/particles.js',
   'src/turkey-motion.js',
   'src/farmer-ai.js',
@@ -35,7 +38,7 @@ const requiredGameFiles = [
   'src/render/mobile.js',
   'src/render/screens.js'
 ];
-const requiredShots = [
+const shotFiles = [
   '01-kitchen-chase.jpg',
   '02-title-screen.jpg',
   '03-farmyard-run.jpg',
@@ -44,18 +47,18 @@ const requiredShots = [
 
 if (!existsSync(join(here, 'game'))) throw new Error('game/ is missing');
 if (!existsSync(join(here, 'screenshots'))) throw new Error('screenshots/ is missing');
-for (const relativePath of requiredGameFiles) {
-  const target = join(here, 'game', relativePath);
-  if (!existsSync(target)) throw new Error(`game/${relativePath} is missing`);
-  if (statSync(target).size === 0) throw new Error(`game/${relativePath} is empty`);
+for (const relative of gameFiles) {
+  const target = join(here, 'game', relative);
+  if (!existsSync(target)) throw new Error(`game/${relative} is missing`);
+  if (statSync(target).size === 0) throw new Error(`game/${relative} is empty`);
 }
-for (const shot of requiredShots) {
+for (const shot of shotFiles) {
   const target = join(here, 'screenshots', shot);
   if (!existsSync(target)) throw new Error(`screenshots/${shot} is missing`);
   if (statSync(target).size < 4096) throw new Error(`screenshots/${shot} is too small`);
 }
 const entrySource = readFileSync(join(here, 'game', 'src', 'main.js'), 'utf8');
-for (const marker of ['__gameDebug', 'decoy', 'chain', 'frenzy', 'soar']) {
+for (const marker of ['__gameDebug', 'decoy', 'chain', 'frenzy', 'soar', 'rush', 'cackle', 'husk']) {
   if (!entrySource.includes(marker)) throw new Error(`game/src/main.js is missing ${marker}`);
 }
 
