@@ -19,9 +19,10 @@ function readBest() {
   }
 }
 
-function writeBest(score) {
+export function commitRecord(run) {
+  run.best = Math.max(run.best, Math.round(run.score));
   try {
-    window.localStorage.setItem(RECORD_KEY, String(score));
+    window.localStorage.setItem(RECORD_KEY, String(run.best));
   } catch {
     return;
   }
@@ -72,6 +73,7 @@ function freshState(run, seed) {
   run.soarClock = 0;
   run.rushClock = 0;
   run.cackleClock = 0;
+  run.kitchenWarned = false;
   run.wasSpotted = false;
   run.clock = 0;
   resetBird(run.bird);
@@ -112,7 +114,7 @@ export function makeRun(seed) {
 export function restartRun(run, seed) {
   freshState(run, seed);
   run.screen = 'play';
-  setBanner(run, 'GET READY', 'Nine hundred metres to freedom', '#f6bd55', 2);
+  setBanner(run, 'GO!', 'Gobble the first corn · arrows to move', '#f6bd55', 2.2);
 }
 
 export function setBanner(run, title, note, tint, span) {
@@ -120,18 +122,23 @@ export function setBanner(run, title, note, tint, span) {
 }
 
 export function scoreFactor(run) {
+  const fan = run.fan && run.fan.active > 0 ? 2.2 : 1;
   return run.streak.mult
     * (run.power.golden > 0 ? 2 : 1)
     * (run.frenzy.active > 0 ? 3 : 1)
     * (run.rush.active > 0 ? 1.8 : 1)
-    * (run.cackle.active > 0 ? 2.4 : 1);
+    * (run.cackle.active > 0 ? 2.4 : 1)
+    * fan;
 }
 
 export function award(run, base, label, tint, x, y) {
   const gained = Math.round(base * scoreFactor(run));
   run.score += gained;
   run.scorePop = 1;
-  if (label) run.popups.push({ text: label, tint, x, y, life: 0.95, span: 0.95 });
+  if (label) {
+    run.popups.push({ text: label, tint, x, y, life: 0.95, span: 0.95 });
+    if (run.popups.length > 26) run.popups.shift();
+  }
   return gained;
 }
 
@@ -161,10 +168,9 @@ function teach(run, action, sound) {
 }
 
 function spawnDecoy(run) {
-  const bird = run.bird;
   run.decoys.push({
-    x: Math.max(92, bird.x - 104),
-    y: clamp(bird.groundY + run.random.between(-42, 42), 360, 646),
+    x: Math.max(92, run.bird.x - 104),
+    y: clamp(run.bird.groundY + run.random.between(-42, 42), 360, 646),
     life: SPECS.decoyLife,
     phase: run.random.between(0, 6)
   });
@@ -176,8 +182,9 @@ function handleTaps(run, controls, sound) {
     bird.veiled = true;
     bird.veilLeft = SPECS.veilTime * (nearCover(bird, run.props) ? SPECS.veilCover : 1);
     bird.veilCooldown = SPECS.veilCooldown;
-    run.particles.dustCloud(bird.x, bird.groundY + 22, 15);
-    setBanner(run, 'HIDDEN!', 'The farmer lost your trail', '#93c26b', 1.1);
+    run.particles.dustCloud(bird.x, bird.groundY + 22, 17);
+    run.particles.halo(bird.x, bird.y, '#93c26b', 24);
+    setBanner(run, 'HIDDEN!', 'The farmer lost your trail', '#93c26b', 1.2);
     teach(run, 'hide', sound);
     if (sound) sound.cue('hide');
   }
@@ -186,15 +193,15 @@ function handleTaps(run, controls, sound) {
     bird.burstCooldown = SPECS.burstCooldown;
     bird.dodge = SPECS.dodgeTime;
     bird.grace = Math.max(bird.grace, 0.52);
-    run.particles.streakCloud(bird.x - 30, bird.y, 14);
-    run.shake = Math.max(run.shake, 0.35);
+    run.particles.streakCloud(bird.x - 30, bird.y, 16);
+    run.shake = Math.max(run.shake, 0.4);
     teach(run, 'dash', sound);
     if (sound) sound.cue('dash');
   }
-  if (controls.take('lure') && run.power.lureCooldown <= 0 && run.decoys.length < 2) {
+  if (controls.take('lure') && run.power.lureCooldown <= 0 && run.decoys.length < SPECS.decoyMax) {
     spawnDecoy(run);
     run.power.lureCooldown = SPECS.decoyCooldown;
-    run.particles.featherBurst(bird.x - 90, bird.groundY, 7);
+    run.particles.featherBurst(bird.x - 90, bird.groundY, 8);
     teach(run, 'decoy', sound);
     if (sound) sound.cue('lure');
   }
@@ -202,7 +209,7 @@ function handleTaps(run, controls, sound) {
     run.farmer.stun = Math.max(run.farmer.stun, 0.9);
     run.spotted = Math.max(0, run.spotted - 0.45);
     growStreak(run, 2, 'FRENZY');
-    run.particles.grainBurst(bird.x, bird.y, 24);
+    run.particles.grainBurst(bird.x, bird.y, 26);
     run.shake = Math.max(run.shake, 0.9);
     run.flash = Math.max(run.flash, 0.32);
     setBanner(run, 'GOBBLE FRENZY!', 'Triple points · farmer stunned', '#f6bd55', 2);
@@ -211,7 +218,7 @@ function handleTaps(run, controls, sound) {
   if (controls.take('soar') && igniteSoar(run.soar, sound)) {
     bird.veiled = false;
     bird.veilLeft = 0;
-    run.particles.ciderBubbles(bird.x, bird.y, 20);
+    run.particles.ciderBubbles(bird.x, bird.y, 22);
     setBanner(run, 'CIDER SOAR!', 'Above the danger · bonus points', '#ef8f9e', 2);
     teach(run, 'soar', sound);
   }
@@ -219,9 +226,9 @@ function handleTaps(run, controls, sound) {
     run.farmer.confuse = 3.1;
     run.spotted = 0;
     growStreak(run, 3, 'CACKLE');
-    run.particles.cackleBurst(bird.x, bird.y, 26);
-    run.shake = Math.max(run.shake, 1.25);
-    run.flash = Math.max(run.flash, 0.42);
+    run.particles.cackleBurst(bird.x, bird.y, 28);
+    run.shake = Math.max(run.shake, 1.2);
+    run.flash = Math.max(run.flash, 0.4);
     setBanner(run, 'CACKLE BLAST!', 'Everything ahead becomes points', '#ffe09a', 2.2);
     teach(run, 'cackle', sound);
   }
@@ -248,12 +255,13 @@ function hurt(run, sound, reason) {
   run.pressure = Math.max(run.pressure, 2.2);
   run.flash = Math.max(run.flash, 0.72);
   run.hitFlash = Math.max(run.hitFlash, 0.45);
-  run.shake = Math.max(run.shake, 1.25);
+  run.shake = Math.max(run.shake, 1.3);
   run.freeze = SPECS.freeze;
   dropStreak(run);
-  run.particles.featherBurst(bird.x, bird.y, 14);
+  run.particles.featherBurst(bird.x, bird.y, 17);
+  run.particles.halo(bird.x, bird.y, '#ef6a5e', 30);
   if (sound) sound.cue('hit');
-  if (run.lives <= 0) finishRun(run, reason === 'caught' ? 'caught' : 'caught', sound);
+  if (run.lives <= 0) finishRun(run, reason === 'escaped' ? 'caught' : reason, sound);
   return true;
 }
 
@@ -262,70 +270,70 @@ function handlePickups(run, events, sound) {
   for (const event of events.pickups) {
     const item = event.item;
     if (event.type === 'corn') {
-      award(run, 165, 'CORN +', '#ffe09a', item.x, item.y);
+      award(run, 195, 'CORN +', '#ffe09a', item.x, item.y);
       run.corns += 1;
       growStreak(run, 1, '');
-      feedFrenzy(run.frenzy, 9, sound);
-      feedSoar(run.soar, 9, sound);
-      feedCackle(run.cackle, 8, sound);
-      run.particles.grainBurst(item.x, item.y, 9);
+      feedFrenzy(run.frenzy, 10, sound);
+      feedSoar(run.soar, 10, sound);
+      feedCackle(run.cackle, 9, sound);
+      run.particles.grainBurst(item.x, item.y, 10);
       if (sound) sound.cue('corn');
     } else if (event.type === 'goldencorn') {
-      award(run, 190, 'GOLDEN +', '#f6bd55', item.x, item.y);
+      award(run, 230, 'GOLDEN +', '#f6bd55', item.x, item.y);
       run.corns += 1;
       run.power.golden = 7.2;
       growStreak(run, 2, 'GOLDEN CORN');
-      feedFrenzy(run.frenzy, 14, sound);
-      feedSoar(run.soar, 12, sound);
-      feedCackle(run.cackle, 14, sound);
-      run.particles.grainBurst(item.x, item.y, 18);
+      feedFrenzy(run.frenzy, 15, sound);
+      feedSoar(run.soar, 13, sound);
+      feedCackle(run.cackle, 15, sound);
+      run.particles.grainBurst(item.x, item.y, 20);
       if (sound) sound.cue('golden');
     } else if (event.type === 'shield') {
-      award(run, 155, 'SHIELD!', '#e4a94e', item.x, item.y);
+      award(run, 175, 'SHIELD!', '#e4a94e', item.x, item.y);
       bird.guard = 1;
       bird.guardFlash = SPECS.guardFlash;
       growStreak(run, 2, 'PUMPKIN SHIELD');
-      feedFrenzy(run.frenzy, 12, sound);
-      feedSoar(run.soar, 12, sound);
-      feedCackle(run.cackle, 12, sound);
-      run.particles.halo(item.x, item.y, '#e4a94e', 28);
+      feedFrenzy(run.frenzy, 13, sound);
+      feedSoar(run.soar, 13, sound);
+      feedCackle(run.cackle, 13, sound);
+      run.particles.halo(item.x, item.y, '#e4a94e', 30);
       if (sound) sound.cue('shield');
     } else if (event.type === 'flask') {
-      award(run, 95, 'CIDER +', '#e2a24b', item.x, item.y);
+      award(run, 120, 'CIDER +', '#e2a24b', item.x, item.y);
       growStreak(run, 1, '');
       feedSoar(run.soar, 46, sound);
-      feedCackle(run.cackle, 12, sound);
-      run.particles.ciderBubbles(item.x, item.y, 13);
+      feedCackle(run.cackle, 14, sound);
+      run.particles.ciderBubbles(item.x, item.y, 15);
       if (sound) sound.cue('flask');
     } else if (event.type === 'pepper') {
-      award(run, 140, 'CHILI RUSH!', '#d8463d', item.x, item.y);
+      award(run, 160, 'CHILI RUSH!', '#d8463d', item.x, item.y);
       igniteRush(run.rush, sound);
       bird.grace = Math.max(bird.grace, 0.6);
       run.farmer.stun = Math.max(run.farmer.stun, 0.55);
       growStreak(run, 2, 'CHILI RUSH');
-      run.particles.pepperBlast(item.x, item.y, 22);
-      run.shake = Math.max(run.shake, 0.55);
+      run.particles.pepperBlast(item.x, item.y, 24);
+      run.shake = Math.max(run.shake, 0.6);
       teach(run, 'rush', sound);
     }
   }
 
   for (const event of events.near) {
-    award(run, 100, 'CLOSE!', '#fff3d6', event.item.x, event.item.y);
+    award(run, 130, 'CLOSE!', '#fff3d6', event.item.x, event.item.y);
     run.dodges += 1;
     growStreak(run, 1, '');
-    feedFrenzy(run.frenzy, 4, sound);
-    feedSoar(run.soar, 6, sound);
-    feedCackle(run.cackle, 6, sound);
-    run.particles.halo(event.item.x, event.item.y, '#fff3d6', 18);
+    feedFrenzy(run.frenzy, 5, sound);
+    feedSoar(run.soar, 7, sound);
+    feedCackle(run.cackle, 7, sound);
+    run.particles.halo(event.item.x, event.item.y, '#fff3d6', 20);
     if (sound) sound.cue('near');
   }
 
   for (const event of events.smashes) {
-    award(run, 110, 'SMASH +', '#ffe09a', event.item.x, event.item.y);
+    award(run, 150, 'SMASH +', '#ffe09a', event.item.x, event.item.y);
     run.smashes += 1;
     growStreak(run, 1, run.cackle.active > 0 ? 'CACKLE SMASH' : 'RUSH SMASH');
-    run.particles.smashBurst(event.item.x, event.item.y, 15);
-    run.shake = Math.max(run.shake, run.shake + 0.22);
+    run.particles.smashBurst(event.item.x, event.item.y, 17);
+    run.shake = Math.max(run.shake, run.shake + 0.24);
     if (sound) sound.cue('smash');
   }
 
@@ -366,7 +374,7 @@ function updateTimers(run, dt, sound) {
     run.streak.left -= dt;
     if (run.streak.left <= 0 && run.streak.count > 0) {
       run.streak.count = Math.max(0, run.streak.count - 3);
-      run.streak.left = run.streak.count > 0 ? 1.6 : 0;
+      run.streak.left = run.streak.count > 0 ? 1.7 : 0;
       run.streak.mult = streakFactor(run.streak.count);
     }
   }
@@ -376,37 +384,35 @@ function updateTimers(run, dt, sound) {
   tickRush(run.rush, dt);
   tickCackle(run.cackle, dt);
 
-  if (run.rush.active > 0) {
-    award(run, 70 * dt, '', null, 0, 0);
-  }
-  if (run.soar.active > 0) {
-    award(run, 48 * dt * 1.55, '', null, 0, 0);
-  }
-  if (run.streak.count >= 6) feedCackle(run.cackle, 2.5 * dt, sound);
+  if (run.rush.active > 0) award(run, 85 * dt, '', null, 0, 0);
+  if (run.soar.active > 0) award(run, 58 * dt * 1.55, '', null, 0, 0);
+  if (run.streak.count >= 6) feedCackle(run.cackle, 3 * dt, sound);
 }
 
 export function finishRun(run, result, sound) {
   if (run.screen !== 'play') return;
+  const fan = run.fan || { uses: 0, peak: 0 };
   if (result === 'escaped') {
-    run.score += run.lives * 520
-      + run.streak.peak * 120
-      + run.frenzy.uses * 260
-      + run.soar.uses * 300
-      + run.rush.uses * 180
-      + run.cackle.uses * 320
-      + run.smashes * 80;
-    run.particles.grainBurst(640, 300, 32);
+    run.score += run.lives * 560
+      + run.streak.peak * 135
+      + run.frenzy.uses * 280
+      + run.soar.uses * 320
+      + run.rush.uses * 200
+      + run.cackle.uses * 340
+      + fan.uses * 420
+      + fan.peak * 140
+      + run.smashes * 90;
+    run.particles.grainBurst(640, 300, 34);
     setBanner(run, 'FREEDOM!', 'You escaped the Thanksgiving table', '#ffe09a', 4);
     if (sound) sound.cue('escape');
   } else {
-    run.particles.featherBurst(run.bird.x, run.bird.y, 22);
+    run.particles.featherBurst(run.bird.x, run.bird.y, 24);
     setBanner(run, 'CAUGHT!', 'The farmer won this round', '#ef6a5e', 4);
     if (sound) sound.cue('caught');
   }
   run.result = result;
   run.screen = 'end';
-  run.best = Math.max(run.best, Math.round(run.score));
-  writeBest(run.best);
+  commitRecord(run);
 }
 
 export function updateWorld(run, controls, dt, sound) {
@@ -432,12 +438,17 @@ export function updateWorld(run, controls, dt, sound) {
   run.progress = clamp(run.distance / SPECS.finish, 0, 1);
   run.score += Math.round(run.speed * dt * SPECS.scorePerMetre * scoreFactor(run));
 
-  const scene = SCENES[run.sceneIndex];
+  if (!run.kitchenWarned && run.distance >= SPECS.kitchenWarn) {
+    run.kitchenWarned = true;
+    setBanner(run, 'KITCHEN AHEAD', 'Steady now · ovens and knives', '#f0a15a', 2.6);
+    run.particles.halo(640, 420, '#f0a15a', 46);
+    if (sound) sound.cue('stage');
+  }
   if (run.sceneIndex < SCENES.length - 1 && run.distance >= SCENES[run.sceneIndex + 1].from) {
     run.sceneIndex += 1;
     run.scene = SCENES[run.sceneIndex];
     setBanner(run, run.scene.name, run.scene.note, run.scene.accent, 2.4);
-    run.particles.grainBurst(640, 420, 18);
+    run.particles.grainBurst(640, 420, 20);
     if (sound) sound.cue('stage');
   }
 

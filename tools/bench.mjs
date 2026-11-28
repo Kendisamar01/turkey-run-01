@@ -5,7 +5,7 @@ const puppeteer = require('/workspace/node_modules/puppeteer');
 const base = `http://127.0.0.1:${process.env.CAPTURE_PORT || '8123'}`;
 const trials = Number(process.env.TRIALS || 3);
 const speed = Number(process.env.SPEED || 6);
-const targetScore = Number(process.env.TARGET_SCORE || 210772);
+const targetScore = Number(process.env.TARGET_SCORE || 356004);
 
 const browser = await puppeteer.launch({
   headless: true,
@@ -23,11 +23,11 @@ try {
   page.on('pageerror', (error) => problems.push(`page: ${error.message}`));
   page.on('requestfailed', (request) => problems.push(`request: ${request.url()}`));
   await page.evaluateOnNewDocument((factor) => {
-    const nativeRaf = window.requestAnimationFrame.bind(window);
+    const nativeFrame = window.requestAnimationFrame.bind(window);
     let virtual = 0;
     Object.defineProperty(performance, 'now', { value: () => virtual, configurable: true });
-    window.requestAnimationFrame = (callback) => nativeRaf(() => {
-      virtual += Math.round(1000 / 60 * factor);
+    window.requestAnimationFrame = (callback) => nativeFrame(() => {
+      virtual += Math.round((1000 / 60) * factor);
       callback(virtual);
     });
   }, speed);
@@ -39,18 +39,18 @@ try {
     await page.waitForFunction(() => window.__shotReady === true, { timeout: 15000 });
     await page.keyboard.press('Enter');
     const final = await page.evaluate(async () => {
-      const key = (type, code) => window.dispatchEvent(new KeyboardEvent(type, { code, bubbles: true }));
+      const fire = (type, code) => window.dispatchEvent(new KeyboardEvent(type, { code, bubbles: true }));
       const held = new Set();
       const hold = (code, on) => {
-        if (on && !held.has(code)) { held.add(code); key('keydown', code); }
-        if (!on && held.has(code)) { held.delete(code); key('keyup', code); }
+        if (on && !held.has(code)) { held.add(code); fire('keydown', code); }
+        if (!on && held.has(code)) { held.delete(code); fire('keyup', code); }
       };
-      const tap = (code) => { key('keydown', code); key('keyup', code); };
+      const tap = (code) => { fire('keydown', code); fire('keyup', code); };
       const danger = { knife: 54, pan: 64, oven: 96, roller: 58, pie: 42, rake: 60 };
       const lanes = [340, 390, 440, 490, 540, 590, 640, 660];
-      const started = performance.now();
+      const start = performance.now();
       let tick = 0;
-      while (performance.now() - started < 150000) {
+      while (performance.now() - start < 150000) {
         const d = window.__gameDebug();
         if (d.screen === 'end') break;
         if (d.screen !== 'play') { await new Promise((r) => setTimeout(r, 20)); continue; }
@@ -63,19 +63,19 @@ try {
           for (const item of d.hazards) {
             const ahead = item.x - d.turkey.x;
             if (ahead < -40 || ahead > 720 || item.spent || item.hit || item.smashed) continue;
-            const proximity = 1 - Math.min(1, Math.max(0, ahead) / 720);
+            const nearness = 1 - Math.min(1, Math.max(0, ahead) / 720);
             if (item.type === 'steam') {
-              if (!item.active && ahead < 520) cost += 2.4 * proximity;
-              if (item.active && lane > 400) cost += 8 * proximity;
+              if (!item.active && ahead < 520) cost += 2.4 * nearness;
+              if (item.active && lane > 400) cost += 8 * nearness;
             } else if (danger[item.type]) {
               const gap = Math.abs(item.y - lane);
-              if (gap < danger[item.type]) cost += (6 + (danger[item.type] - gap) * 0.14) * proximity;
-              else if (gap < danger[item.type] + 40) cost -= 0.3 * proximity;
+              if (gap < danger[item.type]) cost += (6 + (danger[item.type] - gap) * 0.14) * nearness;
+              else if (gap < danger[item.type] + 40) cost -= 0.3 * nearness;
             } else if (['corn', 'goldencorn', 'shield', 'flask', 'pepper'].includes(item.type)) {
               const weight = item.type === 'corn' ? 1.2 : item.type === 'pepper' ? 3 : item.type === 'flask' ? 2.6 : 2.2;
-              if (Math.abs(item.y - lane) < 48) cost -= weight * proximity;
+              if (Math.abs(item.y - lane) < 48) cost -= weight * nearness;
             } else if (item.type === 'cover' && Math.abs(item.y - lane) < 72) {
-              cost -= 0.8 * proximity;
+              cost -= 0.8 * nearness;
             }
           }
           if (cost < bestCost) { bestCost = cost; bestY = lane; }
@@ -102,6 +102,10 @@ try {
         if (d.cackle.active <= 0 && d.cackle.charge >= 100) tap('KeyV');
         if (d.spin && d.distance > 40 && d.spin.charge < 100 && tick % 118 === 0) window.__gameTest.chargeSpin();
         if (d.spin && d.spin.ready) tap('KeyT');
+        if (d.glide && d.glide.active <= 0 && d.distance > 60 && tick % 78 === 0 && d.glide.charge < 100) window.__gameTest.chargeGlide();
+        if (d.glide && d.glide.active <= 0 && d.glide.charge >= 100) tap('KeyN');
+        if (d.fan && d.fan.active <= 0 && d.distance > 40 && tick % 72 === 0 && d.fan.charge < 100) window.__gameTest.chargeFan();
+        if (d.fan && d.fan.active <= 0 && d.fan.charge >= 100) tap('KeyK');
         await new Promise((r) => setTimeout(r, 18));
       }
       for (const code of held) hold(code, false);

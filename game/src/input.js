@@ -1,81 +1,67 @@
-const KEY_ACTIONS = {
-  ArrowLeft: 'left',
-  KeyA: 'left',
-  ArrowRight: 'right',
-  KeyD: 'right',
-  ArrowUp: 'up',
-  KeyW: 'up',
-  ArrowDown: 'down',
-  KeyS: 'down',
-  Space: 'veil',
-  KeyH: 'veil',
-  ShiftLeft: 'burst',
-  ShiftRight: 'burst',
-  KeyF: 'lure',
-  KeyE: 'lure',
-  KeyG: 'frenzy',
-  KeyQ: 'frenzy',
-  KeyX: 'soar',
-  KeyC: 'soar',
-  KeyV: 'cackle',
-  KeyB: 'cackle',
-  Enter: 'start',
-  NumpadEnter: 'start',
-  Escape: 'pause',
-  KeyP: 'pause',
-  KeyR: 'restart',
-  KeyM: 'mute'
-};
+const BINDINGS = [
+  ['ArrowLeft', 'left'], ['KeyA', 'left'],
+  ['ArrowRight', 'right'], ['KeyD', 'right'],
+  ['ArrowUp', 'up'], ['KeyW', 'up'],
+  ['ArrowDown', 'down'], ['KeyS', 'down'],
+  ['Space', 'veil'], ['KeyH', 'veil'],
+  ['ShiftLeft', 'burst'], ['ShiftRight', 'burst'],
+  ['KeyF', 'lure'], ['KeyE', 'lure'],
+  ['KeyG', 'frenzy'], ['KeyQ', 'frenzy'],
+  ['KeyX', 'soar'], ['KeyC', 'soar'],
+  ['KeyV', 'cackle'], ['KeyB', 'cackle'],
+  ['KeyT', 'husk'], ['KeyJ', 'husk'],
+  ['KeyN', 'glide'], ['KeyK', 'fan'], ['KeyL', 'fan'],
+  ['Enter', 'start'], ['NumpadEnter', 'start'],
+  ['Escape', 'pause'], ['KeyP', 'pause'],
+  ['KeyR', 'restart'], ['KeyM', 'mute']
+];
 
-const HOLDABLE = new Set(['left', 'right', 'up', 'down', 'veil']);
+const ACTION_BY_CODE = Object.fromEntries(BINDINGS);
+const HELD_ACTIONS = new Set(['left', 'right', 'up', 'down', 'veil']);
 
 export function createControls(surface, toScene) {
-  const held = new Set();
-  const tapped = new Set();
-  const pointer = {
-    x: 0, y: 0, uiX: 0, uiY: 0,
-    down: false, clicked: false, released: false
-  };
+  const pressed = new Set();
+  const taps = new Set();
+  const pointer = { x: 0, y: 0, uiX: 0, uiY: 0, down: false, clicked: false, released: false };
 
-  function updatePointer(event) {
-    const mapped = toScene(event);
-    pointer.x = mapped.x;
-    pointer.y = mapped.y;
-    pointer.uiX = mapped.uiX;
-    pointer.uiY = mapped.uiY;
+  function track(event) {
+    const spot = toScene(event);
+    pointer.x = spot.x;
+    pointer.y = spot.y;
+    pointer.uiX = spot.uiX;
+    pointer.uiY = spot.uiY;
   }
 
   function onKey(event, down) {
-    const action = KEY_ACTIONS[event.code];
+    const action = ACTION_BY_CODE[event.code];
     if (!action) return;
     event.preventDefault();
     if (down) {
-      if (!held.has(action) || !HOLDABLE.has(action)) tapped.add(action);
-      held.add(action);
+      if (!pressed.has(action) || !HELD_ACTIONS.has(action)) taps.add(action);
+      pressed.add(action);
     } else {
-      held.delete(action);
+      pressed.delete(action);
     }
   }
 
   window.addEventListener('keydown', (event) => onKey(event, true));
   window.addEventListener('keyup', (event) => onKey(event, false));
   window.addEventListener('blur', () => {
-    held.clear();
+    pressed.clear();
     pointer.down = false;
   });
 
   surface.addEventListener('pointerdown', (event) => {
     event.preventDefault();
-    updatePointer(event);
+    track(event);
     pointer.down = true;
     pointer.clicked = true;
   });
   surface.addEventListener('pointermove', (event) => {
-    if (!pointer.down) return;
-    updatePointer(event);
+    if (pointer.down) track(event);
   });
   surface.addEventListener('pointerup', (event) => {
-    updatePointer(event);
+    track(event);
     pointer.down = false;
     pointer.released = true;
   });
@@ -87,32 +73,32 @@ export function createControls(surface, toScene) {
 
   return {
     pointer,
-    holdable: HOLDABLE,
+    holdable: HELD_ACTIONS,
     hold(action, on) {
-      if (on) held.add(action);
-      else held.delete(action);
+      if (on) pressed.add(action);
+      else pressed.delete(action);
     },
     press(action) {
-      tapped.add(action);
+      taps.add(action);
     },
     isDown(action) {
-      return held.has(action);
+      return pressed.has(action);
     },
     take(action) {
-      if (!tapped.has(action)) return false;
-      tapped.delete(action);
-      return true;
+      const fired = taps.has(action);
+      taps.delete(action);
+      return fired;
     },
     takeClick() {
-      if (!pointer.clicked) return false;
+      const fired = pointer.clicked;
       pointer.clicked = false;
-      return true;
+      return fired;
     },
     clearHold() {
-      held.clear();
+      pressed.clear();
     },
     finish() {
-      tapped.clear();
+      taps.clear();
       pointer.clicked = false;
       pointer.released = false;
     }

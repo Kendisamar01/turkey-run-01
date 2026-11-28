@@ -95,7 +95,7 @@ export function createView(surface) {
       drawHud(ctx, run, ui);
       drawCoach(ctx, run, ui);
       drawIntro(ctx, run);
-      drawBanner(ctx, run);
+      drawBanner(ctx, run, ui);
       drawTouch(ctx, ui, run, controls);
       if (run.screen === 'paused') drawPause(ctx, run, clock, ui);
       if (run.screen === 'end') drawEnd(ctx, run, clock, ui);

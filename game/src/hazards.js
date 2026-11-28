@@ -1,4 +1,4 @@
-import { SPECS, clamp } from './config.js';
+import { clamp, SPECS } from './config.js';
 
 const FORMS = {
   knife: { speed: 178, spin: 7.3, w: 76, h: 36, threat: true, radius: 34 },
@@ -23,6 +23,19 @@ const TABLES = {
 };
 
 const LANES = [360, 440, 520, 600];
+const PICKUPS = new Set(['corn', 'goldencorn', 'shield', 'flask', 'pepper']);
+
+function rollType(random, sceneId) {
+  const table = TABLES[sceneId] || TABLES.farmyard;
+  let total = 0;
+  for (const key in table) total += table[key];
+  let target = random.next() * total;
+  for (const key in table) {
+    target -= table[key];
+    if (target <= 0) return key;
+  }
+  return 'corn';
+}
 
 export function makeProp(type, x, y, extra) {
   const form = FORMS[type] || FORMS.corn;
@@ -38,30 +51,29 @@ export function makeProp(type, x, y, extra) {
 }
 
 export function makeProps() {
-  return { items: [], spawn: 1.7, wave: 8.8, oven: 6.4, steam: 5.8, roller: 7.2, flask: 7.8, pepper: 10.5 };
+  return {
+    items: [],
+    spawn: 1.7,
+    wave: 8.8,
+    oven: 6.4,
+    steam: 5.8,
+    roller: 7.2,
+    flask: 7.8,
+    pepper: 10.5,
+    lesson: false
+  };
 }
 
 export function resetProps(props, random) {
   props.items.length = 0;
   props.spawn = 1.7;
   props.wave = random.between(8.6, 11.4);
-  props.oven = random.between(6.4, 8.6);
+  props.oven = random.between(SPECS.ovenLow, SPECS.ovenHigh);
   props.steam = random.between(SPECS.steamLow, SPECS.steamHigh);
   props.roller = random.between(SPECS.rollerLow, SPECS.rollerHigh);
   props.flask = random.between(SPECS.flaskLow, SPECS.flaskHigh);
   props.pepper = random.between(SPECS.pepperLow, SPECS.pepperHigh);
-}
-
-function rollType(random, sceneId) {
-  const table = TABLES[sceneId] || TABLES.farmyard;
-  let total = 0;
-  for (const key in table) total += table[key];
-  let target = random.next() * total;
-  for (const key in table) {
-    target -= table[key];
-    if (target <= 0) return key;
-  }
-  return 'corn';
+  props.lesson = false;
 }
 
 function addProp(props, random, type, y, offset) {
@@ -79,18 +91,25 @@ function addProp(props, random, type, y, offset) {
 function schedule(props, run, dt, events) {
   const random = run.random;
   const progress = run.progress;
+  if (!props.lesson && run.distance > 26 && run.distance < 150) {
+    props.lesson = true;
+    addProp(props, random, 'corn', 520, 0);
+  }
+
+  const approach = run.distance > SPECS.kitchenWarn && run.distance < SCENE_START;
+  const breathing = approach ? 1.22 : 1;
   props.spawn -= dt;
   if (props.spawn <= 0) {
     props.spawn = random.between(
-      clamp(SPECS.spawnLow - progress * SPECS.spawnLowGain, 0.86, 1.55),
-      clamp(SPECS.spawnHigh - progress * SPECS.spawnHighGain, 1.22, 2.14)
-    );
+      clamp(SPECS.spawnLow - progress * SPECS.spawnLowGain, 0.9, 1.6),
+      clamp(SPECS.spawnHigh - progress * SPECS.spawnHighGain, 1.25, 2.18)
+    ) * breathing;
     if (run.distance < SPECS.finish - 26) addProp(props, random, rollType(random, run.scene.id));
   }
 
   props.wave -= dt;
   if (props.wave <= 0 && run.distance > SPECS.waveFrom) {
-    props.wave = random.between(SPECS.waveLow, SPECS.waveHigh) - progress * 1.2;
+    props.wave = (random.between(SPECS.waveLow, SPECS.waveHigh) - progress * 1.2) * breathing;
     const lane = random.pick(LANES);
     const first = addProp(props, random, run.sceneIndex === 0 ? 'rake' : 'knife', lane, 0);
     addProp(props, random, 'corn', lane === 600 ? 520 : lane + 80, first ? 94 : 0);
@@ -128,25 +147,35 @@ function schedule(props, run, dt, events) {
   }
 }
 
+const SCENE_START = 600;
+
 export function moveProps(props, bird, run, dt, events) {
   schedule(props, run, dt, events);
-  const safe = bird.veiled || bird.dodge > 0 || bird.grace > 0 || run.frenzy.active > 0 || run.soar.active > 0 || run.rush.active > 0 || run.cackle.active > 0 || run.soar.lift > 70;
-  const smashWindow = run.rush.active > 0 ? SPECS.smashReach : run.cackle.active > 0 ? 1040 : 0;
+  const fanActive = run.fan && run.fan.active > 0;
+  const safe = bird.veiled || bird.dodge > 0 || bird.grace > 0
+    || run.frenzy.active > 0 || run.soar.active > 0
+    || run.rush.active > 0 || run.cackle.active > 0
+    || run.soar.lift > 70 || fanActive;
+  let smashWindow = run.rush.active > 0 ? SPECS.smashReach : 0;
+  if (run.cackle.active > 0) smashWindow = Math.max(smashWindow, 1040);
+  if (fanActive) smashWindow = Math.max(smashWindow, SPECS.fanReach);
+  let smashBand = SPECS.smashBand + (run.cackle.active > 0 ? 90 : 0);
+  if (fanActive) smashBand = Math.max(smashBand, SPECS.fanBand);
 
   for (let i = props.items.length - 1; i >= 0; i -= 1) {
     const item = props.items[i];
     const form = FORMS[item.type] || FORMS.corn;
     item.age += dt;
     if (!form.static) {
-      const pace = run.drift + form.speed + (item.type === 'cover' || item.type === 'steam' ? 0 : run.progress * 32);
+      const pace = run.drift + form.speed + (PICKUPS.has(item.type) || item.type === 'cover' ? 0 : run.progress * 32);
       item.x -= pace * dt;
     }
     item.rot += form.spin * dt;
     if (item.type === 'steam') {
       item.cycle += dt;
       const phase = item.cycle % 3;
-      item.warning = phase > 0.72 && phase < 1.08;
-      item.live = phase >= 1.08 && phase < 1.94;
+      item.warning = phase > 0.55 && phase < 1.12;
+      item.live = phase >= 1.12 && phase < 1.94;
     }
     if (item.x < -210) {
       props.items.splice(i, 1);
@@ -164,7 +193,7 @@ export function moveProps(props, bird, run, dt, events) {
 
     if (!form.threat) continue;
     const ahead = item.x - bird.x;
-    if (smashWindow > 0 && ahead > -50 && ahead < smashWindow && Math.abs(item.y - bird.groundY) < SPECS.smashBand + (run.cackle.active > 0 ? 90 : 0)) {
+    if (smashWindow > 0 && ahead > -50 && ahead < smashWindow && Math.abs(item.y - bird.groundY) < smashBand) {
       item.smashed = true;
       item.spent = true;
       events.smashes.push({ type: item.type, item });

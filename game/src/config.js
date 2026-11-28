@@ -37,11 +37,11 @@ export const HUES = Object.freeze({
 export const SPECS = Object.freeze({
   step: 1 / 60,
   finish: 900,
-  startSpeed: 12.4,
-  speedGain: 6.2,
+  startSpeed: 12.6,
+  speedGain: 6.4,
   maxSpeed: 20.6,
   startDrift: 440,
-  driftGain: 160,
+  driftGain: 170,
   scorePerMetre: 25,
 
   birdXMin: 118,
@@ -65,13 +65,17 @@ export const SPECS = Object.freeze({
   soarTime: 3.9,
   rushTime: 2.5,
   cackleTime: 3.1,
+  fanTime: 3.4,
+  fanCooldown: 4.4,
+  fanReach: 268,
+  fanBand: 150,
 
-  streakWindow: 5.4,
-  streakCap: 15,
+  streakWindow: 5.8,
+  streakCap: 18,
   grace: 1.9,
   guardFlash: 1.25,
-  intro: 3.2,
-  coach: 19,
+  intro: 2.2,
+  coach: 22,
   freeze: 0.075,
   particleCap: 280,
 
@@ -89,22 +93,23 @@ export const SPECS = Object.freeze({
   smashReach: 200,
   smashBand: 138,
 
-  spawnLow: 1.48,
-  spawnHigh: 2.08,
+  spawnLow: 1.55,
+  spawnHigh: 2.16,
   spawnLowGain: 0.46,
   spawnHighGain: 0.5,
   waveFrom: 240,
   waveLow: 8.4,
   waveHigh: 11.4,
-  ovenFrom: 600,
-  ovenLow: 6.4,
-  ovenHigh: 8.6,
-  steamFrom: 640,
-  steamLow: 5.1,
-  steamHigh: 7.2,
-  rollerFrom: 710,
-  rollerLow: 7,
-  rollerHigh: 9.4,
+  kitchenWarn: 560,
+  ovenFrom: 615,
+  ovenLow: 6.8,
+  ovenHigh: 9,
+  steamFrom: 650,
+  steamLow: 5.6,
+  steamHigh: 7.6,
+  rollerFrom: 720,
+  rollerLow: 7.4,
+  rollerHigh: 9.8,
   flaskFrom: 140,
   flaskLow: 9,
   flaskHigh: 12,
@@ -152,7 +157,7 @@ export const MENU = Object.freeze({
   again: { x: 512, y: 612, w: 256, h: 54 }
 });
 
-export const RECORD_KEY = 'gobble-getaway.record.v8';
+export const RECORD_KEY = 'gobble-getaway.record.v9';
 
 export function clamp(value, low, high) {
   return value < low ? low : value > high ? high : value;
@@ -167,6 +172,6 @@ export function sceneAt(distance) {
 }
 
 export function streakFactor(tally) {
-  const steps = Math.min(5, Math.floor(Math.min(SPECS.streakCap, tally) / 3));
+  const steps = Math.min(6, Math.floor(Math.min(SPECS.streakCap, tally) / 3));
   return 1 + steps * 0.4;
 }

@@ -50,16 +50,28 @@ try {
   await page.evaluate(() => window.__gameTest.chargeCackle());
   await page.keyboard.press('v');
   await page.waitForFunction(() => window.__gameDebug().cackle.active > 0, { timeout: 3000 });
+  await page.evaluate(() => window.__gameTest.chargeSpin());
+  await page.keyboard.press('t');
+  await page.waitForFunction(() => window.__gameDebug().spin.active > 0, { timeout: 3000 });
+  await page.evaluate(() => window.__gameTest.chargeGlide());
+  await page.keyboard.press('n');
+  await page.waitForFunction(() => window.__gameDebug().glide.active > 0, { timeout: 3000 });
+  await page.evaluate(() => window.__gameTest.chargeFan());
+  await page.keyboard.press('k');
+  await page.waitForFunction(() => window.__gameDebug().fan.active > 0, { timeout: 3000 });
   await new Promise((resolve) => setTimeout(resolve, 350));
   await page.keyboard.up('ArrowRight');
   const desktop = await page.evaluate(() => window.__gameDebug());
   console.log('desktop debug:', desktop);
-  for (const key of ['move', 'hide', 'dash', 'decoy', 'frenzy', 'soar', 'cackle']) {
+  for (const key of ['move', 'hide', 'dash', 'decoy', 'frenzy', 'soar', 'cackle', 'gravy', 'fan']) {
     if (!desktop.tutorial[key]) throw new Error(`desktop tutorial did not register ${key}`);
   }
   if (desktop.frenzy.uses !== 1) throw new Error('frenzy did not activate');
   if (desktop.soar.uses !== 1) throw new Error('soar did not activate');
   if (desktop.cackle.uses !== 1) throw new Error('cackle did not activate');
+  if (desktop.spin.uses !== 1) throw new Error('husk spin did not activate');
+  if (desktop.glide.uses !== 1) throw new Error('gravy glide did not activate');
+  if (desktop.fan.uses !== 1) throw new Error('feather fan did not activate');
 
   await page.keyboard.press('p');
   await page.waitForFunction(() => window.__gameDebug().screen === 'paused', { timeout: 3000 });
@@ -71,11 +83,17 @@ try {
     const bounds = node.getBoundingClientRect();
     return { css: [Math.round(bounds.width), Math.round(bounds.height)], pixels: [node.width, node.height] };
   }));
-  await page.mouse.click(188, 642);
+  await page.mouse.click(186, 598);
   await new Promise((resolve) => setTimeout(resolve, 160));
   const mobile = await page.evaluate(() => window.__gameDebug());
   console.log('portrait debug after HIDE tap:', mobile);
   if (!mobile.turkey.hidden) throw new Error('portrait HIDE button did not fire');
+  await page.evaluate(() => window.__gameTest.chargeFan());
+  await page.mouse.click(264, 687);
+  await page.waitForFunction(() => window.__gameDebug().fan.active > 0, { timeout: 3000 });
+  const mobileFan = await page.evaluate(() => window.__gameDebug());
+  console.log('portrait debug after FAN tap:', mobileFan);
+  if (mobileFan.fan.uses !== 1) throw new Error('portrait FAN button did not fire');
 
   await page.goto(`${base}/?shot=kitchen&seed=7`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__shotReady === true, { timeout: 15000 });
@@ -87,6 +105,8 @@ try {
   if (staged.soar.active <= 0 || staged.soar.uses !== 1) throw new Error('kitchen staging missing soar');
   if (staged.rush.active <= 0 || staged.rush.uses !== 1) throw new Error('kitchen staging missing rush');
   if (staged.cackle.active <= 0 || staged.cackle.uses !== 1) throw new Error('kitchen staging missing cackle');
+  if (staged.glide.active <= 0 || staged.glide.uses < 1) throw new Error('kitchen staging missing gravy glide');
+  if (!staged.fan || staged.fan.active <= 0 || staged.fan.uses < 1) throw new Error('kitchen staging missing feather fan');
   if (!staged.hazards.some((item) => item.type === 'flask')) throw new Error('kitchen staging missing cider flask');
   if (!staged.hazards.some((item) => item.type === 'pepper')) throw new Error('kitchen staging missing chili pepper');
 

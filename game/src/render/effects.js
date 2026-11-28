@@ -6,17 +6,21 @@ export function drawSpeedLines(ctx, run, clock) {
   const rush = run.rush.active > 0;
   const soar = run.soar.active > 0;
   const cackle = run.cackle.active > 0;
-  const strength = (rush ? 0.42 : 0) + (soar ? 0.24 : 0) + (cackle ? 0.3 : 0) + Math.max(0, run.speed - 14) * 0.04;
+  const fan = run.fan && run.fan.active > 0;
+  const strength = (rush ? 0.42 : 0) + (soar ? 0.24 : 0) + (cackle ? 0.3 : 0)
+    + (fan ? 0.36 : 0) + Math.max(0, run.speed - 14) * 0.04;
   if (strength <= 0) return;
   ctx.save();
   ctx.lineCap = 'round';
-  for (let i = 0; i < 16; i += 1) {
+  for (let i = 0; i < 18; i += 1) {
     const lane = (i * 73) % 620 + 90;
     const offset = ((clock * (620 + i * 21) + i * 133) % 700) - 350;
     const x = 1280 - offset;
     const y = lane + Math.sin(clock * 2 + i) * 12;
     const span = 44 + (i % 5) * 26;
-    ctx.strokeStyle = `rgba(255,243,214,${strength * (0.18 + (i % 3) * 0.06)})`;
+    ctx.strokeStyle = fan && i % 2 === 0
+      ? `rgba(232,155,98,${strength * 0.24})`
+      : `rgba(255,243,214,${strength * (0.18 + (i % 3) * 0.06)})`;
     ctx.lineWidth = 2 + (i % 3);
     ctx.beginPath();
     ctx.moveTo(x, y);
@@ -44,6 +48,7 @@ export function drawWashes(ctx, run) {
   if (run.soar.active > 0) washes.push(['rgba(239,143,158,0.12)', run.soar.active / SPECS.soarTime]);
   if (run.cackle.active > 0) washes.push(['rgba(255,224,154,0.16)', run.cackle.active / SPECS.cackleTime]);
   if (run.rush.active > 0) washes.push(['rgba(216,70,61,0.1)', run.rush.active / SPECS.rushTime]);
+  if (run.fan && run.fan.active > 0) washes.push(['rgba(232,155,98,0.17)', run.fan.active / SPECS.fanTime]);
   if (run.power.golden > 0) washes.push(['rgba(246,189,85,0.05)', Math.min(1, run.power.golden / 7.2)]);
   if (!washes.length) return;
   ctx.save();
@@ -72,22 +77,24 @@ export function drawPopups(ctx, run) {
   ctx.globalAlpha = 1;
 }
 
-export function drawBanner(ctx, run) {
+export function drawBanner(ctx, run, ui) {
   const banner = run.banner;
   if (!banner || banner.left <= 0) return;
+  const compact = Boolean(ui && ui.compact);
   const fade = Math.min(1, banner.left / 0.4, banner.age / 0.22);
   const slide = easeOut(Math.min(1, banner.age / 0.35));
-  const width = 560;
-  const x = 640 - width / 2 + (1 - slide) * -40;
-  const y = 196;
+  const width = compact ? ui.w - 28 : 560;
+  const x = compact ? 14 : 640 - width / 2 + (1 - slide) * -40;
+  const y = compact ? 228 : 224 + (1 - slide) * 8;
+  const height = compact ? 60 : 76;
   ctx.save();
   ctx.globalAlpha = fade;
   ctx.shadowColor = banner.tint;
   ctx.shadowBlur = 24;
-  panel(ctx, x, y, width, 76, 'rgba(24,14,21,0.84)', banner.tint, 16);
+  panel(ctx, x, y, width, height, 'rgba(24,14,21,0.84)', banner.tint, 16);
   ctx.shadowBlur = 0;
-  glowLabel(ctx, banner.title, 640, y + 25, 29, banner.tint, 'center', 14);
-  label(ctx, banner.note, 640, y + 55, 16, HUES.creamDim, 'center');
+  glowLabel(ctx, banner.title, compact ? ui.w / 2 : 640, y + (compact ? 20 : 25), compact ? 20 : 29, banner.tint, 'center', 14);
+  label(ctx, banner.note, compact ? ui.w / 2 : 640, y + (compact ? 44 : 55), compact ? 11 : 16, HUES.creamDim, 'center');
   ctx.restore();
   ctx.globalAlpha = 1;
 }
