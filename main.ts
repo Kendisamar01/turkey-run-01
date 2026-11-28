@@ -15,6 +15,7 @@ const requiredGameFiles = [
   'src/input.js',
   'src/audio.js',
   'src/frenzy.js',
+  'src/soar.js',
   'src/particles.js',
   'src/turkey-motion.js',
   'src/farmer-ai.js',
@@ -54,7 +55,7 @@ for (const shot of requiredShots) {
   if (statSync(target).size < 4096) throw new Error(`screenshots/${shot} is too small`);
 }
 const entrySource = readFileSync(join(here, 'game', 'src', 'main.js'), 'utf8');
-for (const marker of ['__gameDebug', 'decoy', 'chain', 'frenzy']) {
+for (const marker of ['__gameDebug', 'decoy', 'chain', 'frenzy', 'soar']) {
   if (!entrySource.includes(marker)) throw new Error(`game/src/main.js is missing ${marker}`);
 }
 

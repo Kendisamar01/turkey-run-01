@@ -4,8 +4,8 @@ const require = createRequire(import.meta.url);
 const puppeteer = require('/workspace/node_modules/puppeteer');
 const base = `http://127.0.0.1:${process.env.CAPTURE_PORT || '8123'}`;
 const trials = Number(process.env.TRIALS || 3);
-const speed = Number(process.env.SPEED || 5);
-const targetScore = Number(process.env.TARGET_SCORE || 917);
+const speed = Number(process.env.SPEED || 6);
+const targetScore = Number(process.env.TARGET_SCORE || 66058);
 
 const browser = await puppeteer.launch({
   headless: true,
@@ -69,10 +69,9 @@ try {
               const gap = Math.abs(item.y - lane);
               if (gap < danger[item.type]) cost += (6 + (danger[item.type] - gap) * 0.14) * proximity;
               else if (gap < danger[item.type] + 40) cost -= 0.3 * proximity;
-            } else if (item.type === 'corn' || item.type === 'goldencorn' || item.type === 'shield') {
-              if (Math.abs(item.y - lane) < 46) {
-                cost -= (item.type === 'corn' ? 1.1 : 2) * proximity;
-              }
+            } else if (['corn', 'goldencorn', 'shield', 'flask'].includes(item.type)) {
+              const weight = item.type === 'corn' ? 1.1 : item.type === 'flask' ? 2.4 : 2;
+              if (Math.abs(item.y - lane) < 46) cost -= weight * proximity;
             } else if (item.type === 'cover' && Math.abs(item.y - lane) < 72) {
               cost -= 0.8 * proximity;
             }
@@ -92,10 +91,15 @@ try {
         if (close && d.cooldowns.dash <= 0 && d.spotted > 0.15) tap('ShiftLeft');
         if (close && gap > -110 && d.cooldowns.hide <= 0 && bestCost > -1) tap('Space');
         if (d.chain.timer < 0.8 && d.chain.count > 0 && d.cooldowns.dash <= 0) tap('ShiftLeft');
-        if (d.frenzy.active <= 0 && d.distance > 90 && tick % 480 === 0 && d.frenzy.charge < 100) {
+        if (d.frenzy.active <= 0 && d.distance > 90 && tick % 240 === 0 && d.frenzy.charge < 100) {
           window.__gameTest.chargeFrenzy();
         }
         if (d.frenzy.active <= 0 && d.frenzy.charge >= 100) tap('KeyG');
+        if (d.soar.active <= 0 && d.distance > 120 && tick % 72 === 0 && d.soar.charge < 100) {
+          window.__gameTest.chargeSoar();
+        }
+        if (d.soar.active <= 0 && d.soar.charge >= 100) tap('KeyX');
+        if (d.score >= goal * 4 && d.distance >= 900) break;
         await new Promise((r) => setTimeout(r, 18));
       }
       for (const code of held) hold(code, false);

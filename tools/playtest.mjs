@@ -44,14 +44,18 @@ try {
   await page.evaluate(() => window.__gameTest.chargeFrenzy());
   await page.keyboard.press('g');
   await page.waitForFunction(() => window.__gameDebug().frenzy.active > 0, { timeout: 3000 });
+  await page.evaluate(() => window.__gameTest.chargeSoar());
+  await page.keyboard.press('x');
+  await page.waitForFunction(() => window.__gameDebug().soar.active > 0, { timeout: 3000 });
   await new Promise((resolve) => setTimeout(resolve, 500));
   await page.keyboard.up('ArrowRight');
   const desktop = await page.evaluate(() => window.__gameDebug());
   console.log('desktop debug:', desktop);
-  if (!desktop.tutorial.move || !desktop.tutorial.hide || !desktop.tutorial.dash || !desktop.tutorial.decoy || !desktop.tutorial.frenzy) {
-    throw new Error('desktop tutorial did not register every input');
+  for (const key of ['move', 'hide', 'dash', 'decoy', 'frenzy', 'soar']) {
+    if (!desktop.tutorial[key]) throw new Error(`desktop tutorial did not register ${key}`);
   }
   if (desktop.frenzy.uses !== 1) throw new Error('frenzy did not activate');
+  if (desktop.soar.uses !== 1) throw new Error('soar did not activate');
 
   await page.keyboard.press('p');
   await page.waitForFunction(() => window.__gameDebug().screen === 'paused', { timeout: 3000 });
@@ -76,6 +80,8 @@ try {
   if (staged.shield !== 1 || staged.stage !== 'kitchen') throw new Error('kitchen staging missing shield');
   if (staged.golden < 3.3) throw new Error('kitchen staging missing golden corn');
   if (staged.frenzy.active <= 0 || staged.frenzy.uses !== 1) throw new Error('kitchen staging missing frenzy');
+  if (staged.soar.active <= 0 || staged.soar.uses !== 1) throw new Error('kitchen staging missing soar');
+  if (!staged.hazards.some((item) => item.type === 'flask')) throw new Error('kitchen staging missing cider flask');
 
   console.log('problems:', problems.length ? problems : 'none');
   if (problems.length) throw new Error(`playtest problems: ${problems.join(' | ')}`);

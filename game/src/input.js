@@ -7,6 +7,7 @@ const COMMANDS = Object.freeze({
   ShiftLeft: 'burst', ShiftRight: 'burst',
   KeyF: 'lure', KeyE: 'lure',
   KeyG: 'frenzy', KeyQ: 'frenzy',
+  KeyX: 'soar', KeyC: 'soar',
   Enter: 'confirm', NumpadEnter: 'confirm',
   Escape: 'pause', KeyP: 'pause',
   KeyR: 'again', KeyM: 'mute'

@@ -15,9 +15,9 @@ export function resetFrenzy(state) {
 export function feedFrenzy(state, amount) {
   if (state.active > 0) return false;
   state.charge = Math.min(SPECS.frenzyCost, state.charge + amount);
-  const newlyReady = state.charge >= SPECS.frenzyCost && !state.ready;
+  const freshlyReady = state.charge >= SPECS.frenzyCost && !state.ready;
   state.ready = state.charge >= SPECS.frenzyCost;
-  return newlyReady;
+  return freshlyReady;
 }
 
 export function lightFrenzy(state) {

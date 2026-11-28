@@ -4,17 +4,20 @@ import { makeBird, resetBird, moveBird } from './turkey-motion.js';
 import { makeFarmer, resetFarmer, chaseBird } from './farmer-ai.js';
 import { makeProps, resetProps, moveProps } from './hazards.js';
 import { makeFrenzy, resetFrenzy, feedFrenzy, tickFrenzy } from './frenzy.js';
+import { makeSoar, resetSoar, feedSoar, tickSoar } from './soar.js';
 import {
   makeSparks, clearSparks, moveSparks, dustCloud, featherBurst,
-  frenzyBurst, grainBurst, streakBurst, streakCloud
+  frenzyBurst, grainBurst, streakBurst, streakCloud, soarBurst
 } from './particles.js';
 
 export function setRunBanner(run, title, subtitle, color, seconds) {
+  const span = seconds || 1.5;
   run.banner.title = title;
   run.banner.note = subtitle || '';
   run.banner.tint = color || HUES.cream;
-  run.banner.span = seconds || 1.5;
-  run.banner.left = seconds || 1.5;
+  run.banner.span = span;
+  run.banner.left = span;
+  run.banner.age = 0;
 }
 
 function newStreak() {
@@ -22,7 +25,7 @@ function newStreak() {
 }
 
 function newPopup(text, tint, x, y, size) {
-  return { text, tint, x, y, left: 0.95, span: 0.95, size: size || 19 };
+  return { text, tint, x, y, left: 0.98, span: 0.98, size: size || 19 };
 }
 
 export function makeRun(seed = 1) {
@@ -35,9 +38,10 @@ export function makeRun(seed = 1) {
     decoys: [], sparks: makeSparks(), power: { golden: 0, lureCooldown: 0 },
     tutorial: { used: {}, gone: false }, streak: newStreak(), popups: [],
     intro: SPECS.introTime, freeze: 0, birdBeat: 0, scorePop: 0,
-    trailClock: 0, streakClock: 0, passClock: 0,
-    banner: { title: '', note: '', tint: HUES.cream, left: 0, span: 1 },
-    bird: makeBird(), farmer: makeFarmer(), props: makeProps(), frenzy: makeFrenzy()
+    trailClock: 0, streakClock: 0, passClock: 0, soarClock: 0,
+    banner: { title: '', note: '', tint: HUES.cream, left: 0, span: 1, age: 0 },
+    bird: makeBird(), farmer: makeFarmer(), props: makeProps(),
+    frenzy: makeFrenzy(), soar: makeSoar()
   };
   restartRun(run, seed);
   run.screen = 'title';
@@ -79,12 +83,14 @@ export function restartRun(run, seed) {
   run.trailClock = 0;
   run.streakClock = 0;
   run.passClock = 0;
+  run.soarClock = 0;
   clearSparks(run.sparks);
   resetBird(run.bird);
   resetFarmer(run.farmer);
   resetProps(run.props);
   resetFrenzy(run.frenzy);
-  setRunBanner(run, 'RUN!', 'Nine hundred metres to freedom', HUES.gold, 2.2);
+  resetSoar(run.soar);
+  setRunBanner(run, 'GET READY', 'Nine hundred metres to freedom', HUES.gold, 2);
 }
 
 function removeOldPopups(run, dt) {
@@ -130,9 +136,12 @@ function dropStreak(run) {
   streak.note = '';
 }
 
-function rewardCharge(run, amount) {
-  if (feedFrenzy(run.frenzy, amount)) return { meterFull: true };
-  return {};
+function rewardFrenzy(run, amount) {
+  return feedFrenzy(run.frenzy, amount) ? { meterFull: true } : {};
+}
+
+function rewardSoar(run, amount) {
+  return feedSoar(run.soar, amount) ? { soarReady: true } : {};
 }
 
 export function finishRun(run, result) {
@@ -141,7 +150,8 @@ export function finishRun(run, result) {
   run.screen = 'end';
   run.intro = 0;
   if (result === 'escaped') {
-    const bonus = run.lives * 300 + run.streak.peak * 60 + run.frenzy.uses * 150;
+    const bonus = run.lives * 420 + run.streak.peak * 90
+      + run.frenzy.uses * 220 + run.soar.uses * 260;
     run.score += bonus;
     grainBurst(run.sparks, run.random, run.bird.x, run.bird.y - 48);
     setRunBanner(run, 'FREEDOM!', 'Nobody is having turkey tonight', HUES.gold, 3);
@@ -163,12 +173,15 @@ export function updateWorld(run, controls, dt) {
   run.scorePop = Math.max(0, run.scorePop - dt * 2.4);
   run.streak.pulse = Math.max(0, run.streak.pulse - dt * 2.2);
   run.banner.left = Math.max(0, run.banner.left - dt);
+  run.banner.age += dt;
   run.power.golden = Math.max(0, run.power.golden - dt);
   run.power.lureCooldown = Math.max(0, run.power.lureCooldown - dt);
   run.trailClock -= dt;
   run.streakClock -= dt;
   run.passClock -= dt;
+  run.soarClock -= dt;
   tickFrenzy(run.frenzy, dt);
+  tickSoar(run.soar, dt);
 
   if (run.streak.left > 0) {
     run.streak.left -= dt;
@@ -210,20 +223,47 @@ export function updateWorld(run, controls, dt) {
   Object.assign(events, moveProps(run.props, run, run.bird, dt));
   Object.assign(events, chaseBird(run.farmer, run.bird, run, dt));
 
-  if ((run.bird.burstLeft > 0 || run.streak.count >= 7) && run.trailClock <= 0) {
+  if (run.soar.active > 0) {
+    addScore(run, 46 * dt * SPECS.soarFactor);
+    if (run.soarClock <= 0) {
+      run.soarClock = 0.085;
+      soarBurst(run.sparks, run.random, run.bird.x - 20, run.bird.y + 22);
+    }
+  }
+  if (run.streak.count >= 6) Object.assign(events, rewardSoar(run, dt * 2.4));
+
+  if ((run.bird.burstLeft > 0 || run.streak.count >= 7 || run.soar.active > 0) && run.trailClock <= 0) {
     run.trailClock = 0.045;
     streakCloud(run.sparks, run.random, run.bird.x - 40,
       run.bird.y + (run.random() - 0.5) * 64, run.streak.count);
   }
 
   if (events.veil) {
-    dustCloud(run.sparks, run.random, run.bird.x - 16, run.bird.y + 42, ['#d8a24a', '#f6dfb2']);
+    dustCloud(run.sparks, run.random, run.bird.x - 16, run.bird.y + 42, ['#d9a44c', '#f7e2b8']);
     Object.assign(events, growStreak(run, 1, 'HIDDEN +STREAK', HUES.mint));
     setRunBanner(run, 'HIDDEN!', 'The farmer lost your trail', HUES.mint, 1.5);
   }
   if (events.burst) {
-    dustCloud(run.sparks, run.random, run.bird.x - 52, run.bird.y + 16, ['#fff2d4', '#e97835']);
+    dustCloud(run.sparks, run.random, run.bird.x - 52, run.bird.y + 16, ['#fff3d8', '#ea7a38']);
     setRunBanner(run, 'GOBBLE SPRINT!', 'Dash slips past the net', HUES.gold, 1.3);
+  }
+  if (events.soar) {
+    soarBurst(run.sparks, run.random, run.bird.x, run.bird.y + 30);
+    run.shake = Math.max(run.shake, 0.55);
+    run.flash = 0.28;
+    run.farmer.stun = Math.max(run.farmer.stun, 0.6);
+    Object.assign(events, growStreak(run, 2, 'CIDER SOAR', HUES.ciderLight));
+    setRunBanner(run, 'CIDER SOAR!', 'Above the knives · bonus points', HUES.ciderLight, 2.1);
+  }
+  if (events.soarReady) {
+    run.popups.push(newPopup('SOAR READY · PRESS X', HUES.ciderLight, run.bird.x, run.bird.y - 134, 17));
+    setRunBanner(run, 'SOAR READY!', 'Press X to rise above the chaos', HUES.ciderLight, 1.6);
+  }
+  if (events.flask) {
+    Object.assign(events, rewardSoar(run, SPECS.flaskCharge));
+    addScore(run, 90, 'CIDER FLASK', HUES.ciderLight);
+    Object.assign(events, growStreak(run, 1, 'CIDER STREAK', HUES.ciderLight));
+    setRunBanner(run, 'CIDER FLASK!', 'Soar meter charged', HUES.ciderLight, 1.8);
   }
   if (events.lure) {
     setRunBanner(run, 'DECOY DROPPED!', 'The farmer is chasing a fake bird', HUES.mint, 1.7);
@@ -231,17 +271,17 @@ export function updateWorld(run, controls, dt) {
   }
   if (events.lureSeen) Object.assign(events, growStreak(run, 1, 'DECOY WORKED', HUES.mint));
   if (events.golden) {
-    run.tutorial.used.shield = run.tutorial.used.shield || false;
-    addScore(run, 140, 'GOLDEN CORN 2×', HUES.gold);
+    addScore(run, 180, 'GOLDEN CORN 2×', HUES.gold);
     Object.assign(events, growStreak(run, 2, 'GOLDEN STREAK', HUES.gold));
-    Object.assign(events, rewardCharge(run, 14));
+    Object.assign(events, rewardFrenzy(run, 14));
+    Object.assign(events, rewardSoar(run, 12));
     setRunBanner(run, 'GOLDEN CORN!', 'Double points while the glow lasts', HUES.gold, 1.9);
   }
   if (events.guard) {
-    run.tutorial.used.shield = true;
-    addScore(run, 120, 'PUMPKIN SHIELD', HUES.gold);
+    addScore(run, 150, 'PUMPKIN SHIELD', HUES.gold);
     Object.assign(events, growStreak(run, 2, 'SHIELD STREAK', HUES.gold));
-    Object.assign(events, rewardCharge(run, 12));
+    Object.assign(events, rewardFrenzy(run, 12));
+    Object.assign(events, rewardSoar(run, 12));
     setRunBanner(run, 'PUMPKIN SHIELD!', 'One nasty surprise is about to miss', HUES.gold, 2);
   }
   if (events.guardBreak) {
@@ -294,13 +334,15 @@ export function updateWorld(run, controls, dt) {
     run.corns += 1;
     addScore(run, SPECS.cobPoints, `CORN +${SPECS.cobPoints}`, HUES.gold);
     Object.assign(events, growStreak(run, 1, 'CORN STREAK', HUES.gold));
-    Object.assign(events, rewardCharge(run, 9));
+    Object.assign(events, rewardFrenzy(run, 9));
+    Object.assign(events, rewardSoar(run, 9));
   }
   if (events.near) {
     run.dodges += 1;
     addScore(run, SPECS.dodgePoints, `CLOSE CALL +${SPECS.dodgePoints}`, HUES.cream);
     Object.assign(events, growStreak(run, 1, 'CLOSE CALL', HUES.streak));
-    Object.assign(events, rewardCharge(run, 4));
+    Object.assign(events, rewardFrenzy(run, 4));
+    Object.assign(events, rewardSoar(run, 6));
     streakCloud(run.sparks, run.random, run.bird.x - 42, run.bird.y, 3);
   }
   if (events.heartbeat && run.birdBeat <= 0) run.birdBeat = 0.72;

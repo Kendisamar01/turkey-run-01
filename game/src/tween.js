@@ -9,7 +9,7 @@ export function softOut(value) {
 
 export function springOut(value) {
   const t = limit01(value);
-  const overshoot = 2.4;
+  const overshoot = 2.6;
   return 1 + (overshoot + 1) * Math.pow(t - 1, 3) + overshoot * Math.pow(t - 1, 2);
 }
 

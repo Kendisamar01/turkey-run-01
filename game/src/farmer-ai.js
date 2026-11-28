@@ -1,4 +1,4 @@
-import { SPECS } from './config.js';
+import { SPECS, clamp } from './config.js';
 
 export function makeFarmer() {
   return {
@@ -30,7 +30,7 @@ export function resetFarmer(farmer) {
   farmer.sawLure = false;
 }
 
-function closestLure(run, farmer) {
+function nearestLure(run, farmer) {
   let winner = null;
   let closest = Infinity;
   for (const decoy of run.decoys) {
@@ -54,12 +54,13 @@ export function chaseBird(farmer, bird, run, dt) {
   farmer.stun = Math.max(0, farmer.stun - dt);
   farmer.phase += dt;
 
+  const laneY = bird.groundY === undefined ? bird.y : bird.groundY;
   const gapX = bird.x - farmer.x;
-  const gapY = bird.y - farmer.y;
+  const gapY = laneY - farmer.y;
   const gap = Math.hypot(gapX, gapY);
   const eyesight = SPECS.farmerEyes - (bird.dodge > 0 ? 220 : 0);
   const sees = !bird.veiled && gapX > -80 && gapX < eyesight && Math.abs(gapY) < 255;
-  const lure = closestLure(run, farmer);
+  const lure = nearestLure(run, farmer);
   const followsLure = Boolean(lure) && (!sees || Math.abs(lure.x - farmer.x) < gap * 0.8);
 
   farmer.lured = Boolean(followsLure);
@@ -72,7 +73,7 @@ export function chaseBird(farmer, bird, run, dt) {
   if (farmer.stun > 0) {
     farmer.state = 'stunned';
     farmer.sight = Math.max(0, farmer.sight - dt * 2.2);
-    farmer.x = Math.max(SPECS.farmerLeft, farmer.x - 120 * dt);
+    farmer.x = clamp(farmer.x - 120 * dt, SPECS.farmerLeft, SPECS.farmerRight);
     run.spotted = Math.max(0, run.spotted - dt * 1.3);
     return events;
   }
@@ -88,7 +89,7 @@ export function chaseBird(farmer, bird, run, dt) {
     farmer.state = 'chase';
     farmer.recall = SPECS.farmerRecall;
     farmer.lastX = bird.x;
-    farmer.lastY = bird.y;
+    farmer.lastY = laneY;
     farmer.alert = 1;
     farmer.sight = Math.min(1, farmer.sight + dt * 2.6);
   } else if (farmer.recall > 0) {
@@ -100,7 +101,7 @@ export function chaseBird(farmer, bird, run, dt) {
     farmer.sight = Math.max(0, farmer.sight - dt * 2.1);
   }
 
-  if (farmer.state === 'chase' && farmer.lungeWait <= 0 && gapX < 320 && gapX > -40) {
+  if (farmer.state === 'chase' && farmer.lungeWait <= 0 && gapX < 320 && gapX > -40 && run.soar.active <= 0) {
     farmer.lunge = 0.85;
     farmer.lungeWait = 10;
     farmer.net = 0.6;
@@ -119,9 +120,10 @@ export function chaseBird(farmer, bird, run, dt) {
   if (farmer.state === 'chase') {
     const standoff = farmer.lunge > 0 ? 18 : 74;
     targetX = bird.x - standoff;
-    targetY = bird.y + (farmer.lunge > 0 ? 0 : 14);
-    pace = farmer.lunge > 0 ? SPECS.farmerLunge : SPECS.farmerRun + run.progress * 42;
+    targetY = laneY + (farmer.lunge > 0 ? 0 : 14);
+    pace = farmer.lunge > 0 ? SPECS.farmerLunge : SPECS.farmerRun + run.progress * 38;
     if (run.pressure > 0) pace += 18;
+    if (run.soar.active > 0) pace += 26;
   } else if (farmer.state === 'search') {
     targetX = followsLure ? lure.x - 26 : farmer.lastX - 110;
     targetY = followsLure ? lure.y : farmer.lastY + 10;
@@ -129,17 +131,18 @@ export function chaseBird(farmer, bird, run, dt) {
   }
 
   const stride = pace * dt;
-  const stepX = Math.max(-stride, Math.min(stride, targetX - farmer.x));
+  const stepX = clamp(targetX - farmer.x, -stride, stride);
   const vertical = stride * 0.72;
-  const stepY = Math.max(-vertical, Math.min(vertical, targetY - farmer.y));
-  farmer.x = Math.max(SPECS.farmerLeft, Math.min(SPECS.farmerRight, farmer.x + stepX));
-  farmer.y = Math.max(350, Math.min(630, farmer.y + stepY));
+  const stepY = clamp(targetY - farmer.y, -vertical, vertical);
+  farmer.x = clamp(farmer.x + stepX, SPECS.farmerLeft, SPECS.farmerRight);
+  farmer.y = clamp(farmer.y + stepY, 350, 630);
   farmer.stride += Math.abs(stepX) * 0.045;
   run.spotted = sees
     ? Math.min(1, run.spotted + dt * 1.8)
     : Math.max(0, run.spotted - dt * 0.9);
 
-  const safe = bird.veiled || bird.dodge > 0 || bird.grace > 0 || run.frenzy.active > 0;
+  const safe = bird.veiled || bird.dodge > 0 || bird.grace > 0
+    || run.frenzy.active > 0 || run.soar.active > 0 || run.soar.lift > 70;
   if (gap < SPECS.farmerGrab && !safe) {
     if (bird.guard > 0) {
       events.guardBreak = true;

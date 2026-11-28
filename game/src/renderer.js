@@ -3,11 +3,11 @@ import { drawBackdrop } from './render/backdrop.js';
 import { drawBird, drawDecoys, drawFarmer } from './render/actors.js';
 import { drawProps } from './render/props.js';
 import { drawSparks } from './render/particles.js';
-import { drawScreenEffects, drawWorldEffects } from './render/effects.js';
+import { drawIntro, drawScreenEffects, drawWorldEffects } from './render/effects.js';
 import { drawCoach } from './render/coach.js';
 import { drawHud } from './render/hud.js';
 import { drawTouchControls, touchActionAt } from './render/mobile.js';
-import { drawPause, drawTitle } from './render/screens.js';
+import { drawEnd, drawPause, drawTitle } from './render/screens.js';
 
 export function createView(surface) {
   const ctx = surface.getContext('2d', { alpha: false });
@@ -28,7 +28,6 @@ export function createView(surface) {
       surface.height = height;
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
     const ratio = cssWidth / cssHeight;
     if (ratio >= 1.15) {
       const scale = Math.min(cssWidth / VIEW.width, cssHeight / VIEW.height);
@@ -43,9 +42,7 @@ export function createView(surface) {
       const scale = cssHeight / VIEW.height;
       const visibleWidth = cssWidth / scale;
       layout = {
-        scale,
-        offsetX: 0,
-        offsetY: 0,
+        scale, offsetX: 0, offsetY: 0,
         left: 0, top: 0, width: visibleWidth, height: VIEW.height
       };
       ui = { x: 8, y: 8, w: visibleWidth - 16, h: VIEW.height - 16 };
@@ -105,12 +102,15 @@ export function createView(surface) {
     drawHud(ctx, run, ui);
     drawCoach(ctx, run, ui, clock);
     drawTouchControls(ctx, run, ui);
+    drawIntro(ctx, run, ui, clock);
     if (run.screen === 'title') drawTitle(ctx, run, clock, ui);
     if (run.screen === 'paused') drawPause(ctx, run, clock, ui);
+    if (run.screen === 'end') drawEnd(ctx, run, ui);
     if (soundOn === false && ui.w >= 600) {
-      ctx.globalAlpha = 0.6;
+      ctx.globalAlpha = 0.62;
       ctx.font = '700 12px system-ui, sans-serif';
       ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
       ctx.fillStyle = HUES.cream;
       ctx.fillText('SOUND OFF · M', ui.x + ui.w - 20, ui.y + ui.h - 18);
       ctx.globalAlpha = 1;

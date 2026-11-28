@@ -1,37 +1,38 @@
-export const VIEW = Object.freeze({ width: 1280, height: 800, horizon: 520, ground: 700 });
+export const VIEW = Object.freeze({ width: 1280, height: 800, horizon: 510, ground: 700 });
 
 export const HUES = Object.freeze({
-  ink: '#2b1a20',
-  cream: '#fff2d4',
-  paper: '#f6dfb2',
-  pumpkin: '#e97835',
+  ink: '#271820',
+  cream: '#fff3d8',
+  paper: '#f7e2b8',
+  pumpkin: '#ea7a38',
   ember: '#cf4b2f',
-  gold: '#f3bd57',
-  wheat: '#d8a24a',
-  rust: '#a8472d',
-  plum: '#41243a',
-  dusk: '#6b3b4c',
-  sage: '#7d9365',
-  pine: '#405a46',
-  denim: '#3f5878',
-  copper: '#b86b3c',
-  steel: '#c7d3d3',
-  smoke: 'rgba(43, 26, 32, 0.30)',
-  danger: '#ff5d53',
-  steam: '#d9ece8',
-  lantern: '#ffe8a4',
-  flame: '#ffb56b',
-  streak: '#ffd166',
-  mint: '#a8d5a2',
-  flour: '#fffaf0'
+  gold: '#f5c25c',
+  wheat: '#d9a44c',
+  rust: '#a94a30',
+  plum: '#402339',
+  dusk: '#704057',
+  sage: '#88a06f',
+  pine: '#3c5949',
+  denim: '#405a7b',
+  copper: '#b9703f',
+  steel: '#cbd6d4',
+  danger: '#ff6559',
+  steam: '#e2f0eb',
+  lantern: '#ffeaa8',
+  flame: '#ffb571',
+  streak: '#ffd470',
+  mint: '#aad9a4',
+  flour: '#fffaf0',
+  cider: '#c66aa6',
+  ciderLight: '#f0a8d0'
 });
 
 export const SPECS = Object.freeze({
   step: 1 / 60,
   goal: 900,
   cruise: 12,
-  climb: 5,
-  topSpeed: 19,
+  climb: 5.4,
+  topSpeed: 19.5,
   drift: 430,
   driftGain: 150,
   steerX: 470,
@@ -42,52 +43,57 @@ export const SPECS = Object.freeze({
   bottomEdge: 660,
   feathers: 4,
   grace: 1.8,
-  veilTime: 2.2,
-  veilCooldown: 3.1,
-  burstTime: 0.34,
-  burstCooldown: 1.9,
+  veilTime: 2.3,
+  veilCooldown: 3,
+  burstTime: 0.36,
+  burstCooldown: 1.8,
   burstPush: 360,
-  lureCooldown: 6.2,
-  lureLife: 3.3,
-  lureReach: 560,
+  lureCooldown: 5.8,
+  lureLife: 3.4,
+  lureReach: 580,
   goldTime: 7,
   goldFactor: 2,
   frenzyCost: 100,
-  frenzyTime: 4.6,
+  frenzyTime: 4.8,
   frenzyFactor: 3,
+  soarCost: 100,
+  soarTime: 3.6,
+  soarLift: 156,
+  soarFactor: 1.5,
+  flaskCharge: 45,
   farmerStart: -270,
   farmerLeft: -285,
   farmerRight: 330,
-  farmerWalk: 190,
-  farmerRun: 268,
-  farmerLunge: 400,
+  farmerWalk: 185,
+  farmerRun: 260,
+  farmerLunge: 398,
   farmerSeek: 150,
   farmerEyes: 620,
   farmerRecall: 2.6,
   farmerGrab: 42,
-  metrePoints: 18,
-  cobPoints: 110,
-  dodgePoints: 65,
-  streakWindow: 4.8,
+  metrePoints: 24,
+  cobPoints: 160,
+  dodgePoints: 95,
+  streakWindow: 5,
   streakCap: 12,
   panSpeed: 210,
   rollerSpeed: 260,
   steamWarn: 1.1,
   steamBlast: 0.85,
-  steamCycle: 3.0,
+  steamCycle: 3,
   steamReach: 250,
-  coachTime: 14,
-  introTime: 2.4,
-  freeze: 0.07,
-  particleCap: 240,
+  coachTime: 18,
+  introTime: 3.4,
+  freeze: 0.075,
+  particleCap: 260,
   phoneWidth: 560,
   pulseRange: 270
 });
 
 export const SCENES = Object.freeze([
-  Object.freeze({ id: 'farmyard', name: 'AUTUMN FARMYARD', from: 0, to: 300, tint: '#f3bd57', note: 'Corn · hay · a farmer with a net' }),
-  Object.freeze({ id: 'barnyard', name: 'LANTERN BARN', from: 300, to: 600, tint: '#e97835', note: 'Knives · pans · flying pies' }),
-  Object.freeze({ id: 'kitchen', name: 'THE KITCHEN', from: 600, to: 900, tint: '#ff5d53', note: 'Ovens · steam · rolling pins' })
+  Object.freeze({ id: 'farmyard', name: 'AUTUMN FARMYARD', from: 0, to: 300, tint: '#f5c25c', note: 'Corn · hay · a farmer with a net' }),
+  Object.freeze({ id: 'barnyard', name: 'LANTERN BARN', from: 300, to: 600, tint: '#ea7a38', note: 'Knives · pans · flying pies' }),
+  Object.freeze({ id: 'kitchen', name: 'THE KITCHEN', from: 600, to: 900, tint: '#ff6559', note: 'Ovens · steam · rolling pins' })
 ]);
 
 export const MENU = Object.freeze({
@@ -95,7 +101,7 @@ export const MENU = Object.freeze({
   again: Object.freeze({ x: 470, y: 628, w: 340, h: 66 })
 });
 
-export const RECORD_KEY = 'gobble-getaway.record.v5';
+export const RECORD_KEY = 'gobble-getaway.record.v6';
 
 export function sceneAt(metres) {
   for (let index = SCENES.length - 1; index >= 0; index -= 1) {
@@ -106,5 +112,9 @@ export function sceneAt(metres) {
 
 export function streakFactor(tally) {
   const steps = Math.floor(Math.min(SPECS.streakCap, tally) / 3);
-  return 1 + Math.min(2.5, steps * 0.375);
+  return 1 + Math.min(3, steps * 0.45);
+}
+
+export function clamp(value, low, high) {
+  return value < low ? low : value > high ? high : value;
 }

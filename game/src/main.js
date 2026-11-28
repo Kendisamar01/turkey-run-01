@@ -29,7 +29,7 @@ let heldTouch = new Set();
 function say(screen) {
   const lines = {
     title: 'Title screen. Press Enter or click to start the turkey escape.',
-    play: 'Running. Dodge the farmer, knives, ovens and steam. Space hides, Shift dashes, F drops a decoy, G ignites frenzy.',
+    play: 'Running. Move, hide, dash, drop decoys, ignite frenzy with G and soar with X.',
     paused: 'Paused. Press P or click to continue.',
     end: run.result === 'escaped' ? 'Escaped. Press R to run again.' : 'Caught. Press R to run again.'
   };
@@ -52,7 +52,7 @@ function storeRecord() {
   if (total <= record) return;
   record = total;
   run.best = record;
-  try { window.localStorage.setItem(RECORD_KEY, String(record)); } catch { /* storage may be unavailable */ }
+  try { window.localStorage.setItem(RECORD_KEY, String(record)); } catch { return; }
 }
 
 function propSnapshot() {
@@ -66,6 +66,10 @@ window.__gameTest = {
   chargeFrenzy() {
     run.frenzy.charge = SPECS.frenzyCost;
     run.frenzy.ready = true;
+  },
+  chargeSoar() {
+    run.soar.charge = SPECS.soarCost;
+    run.soar.ready = true;
   }
 };
 
@@ -85,6 +89,7 @@ window.__gameDebug = () => ({
   turkey: {
     x: Math.floor(run.bird.x),
     y: Math.floor(run.bird.y),
+    groundY: Math.floor(run.bird.groundY),
     hidden: run.bird.veiled,
     dash: Number(run.bird.burstLeft.toFixed(2)),
     invulnerable: Number(run.bird.grace.toFixed(2))
@@ -102,6 +107,13 @@ window.__gameDebug = () => ({
     charge: Math.floor(run.frenzy.charge),
     active: Number(run.frenzy.active.toFixed(2)),
     uses: run.frenzy.uses
+  },
+  soar: {
+    charge: Math.floor(run.soar.charge),
+    active: Number(run.soar.active.toFixed(2)),
+    lift: Math.floor(run.soar.lift),
+    uses: run.soar.uses,
+    ready: run.soar.ready
   },
   particles: run.sparks.items.length,
   hazards: propSnapshot(),
@@ -124,11 +136,15 @@ function playCues(events) {
   if (events.guardBreak) sound.cue('guardBreak');
   if (events.golden) sound.cue('golden');
   if (events.collect) sound.cue('collect');
+  if (events.flask) sound.cue('flask');
+  if (events.soar) sound.cue('soar');
+  if (events.soarReady) sound.cue('soarReady');
   if (events.near) sound.cue('near');
   if (events.meterFull) sound.cue('meter');
   if (events.frenzy) sound.cue('frenzy');
   if (events.heartbeat) sound.cue('heartbeat');
-  if (events.spot || events.corner) sound.cue('spot');
+  if (events.spot) sound.cue('spot');
+  if (events.corner) sound.cue('corner');
   if (events.hit) sound.cue('hit');
   if (events.knifePass) sound.cue('knife');
   if (events.panPass) sound.cue('pan');
