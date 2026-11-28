@@ -1,4 +1,4 @@
-import { CANVAS, PALETTE } from './config.js';
+import { INK, STAGE, clamp } from './config.js';
 import { paintBackdrop, paintTitleBackdrop } from './render/scenery.js';
 import { paintActors, paintTitleBird } from './render/actors.js';
 import { paintProps } from './render/props.js';
@@ -7,13 +7,13 @@ import { paintEnd, paintHud, paintPause, paintTitle } from './render/hud.js';
 export function makeRenderer(canvas) {
   const ctx = canvas.getContext('2d', { alpha: false });
   const view = {
-    cssW: CANVAS.w,
-    cssH: CANVAS.h,
+    cssW: STAGE.width,
+    cssH: STAGE.height,
     dpr: 1,
     scale: 1,
     cameraX: 0,
-    viewW: CANVAS.w,
-    viewH: CANVAS.h,
+    viewW: STAGE.width,
+    viewH: STAGE.height,
     portrait: false,
     shakeX: 0,
     shakeY: 0,
@@ -32,13 +32,11 @@ export function makeRenderer(canvas) {
     view.cssH = cssH;
     view.dpr = dpr;
     view.portrait = cssW / cssH < 0.92;
-    view.scale = view.portrait ? cssH / CANVAS.h : Math.min(cssW / CANVAS.w, cssH / CANVAS.h);
+    view.scale = view.portrait ? cssH / STAGE.height : Math.min(cssW / STAGE.width, cssH / STAGE.height);
     view.viewW = cssW / view.scale;
     view.viewH = cssH / view.scale;
-    view.cameraX = view.portrait
-      ? 0
-      : -(view.viewW - CANVAS.w) / 2;
-    if (view.viewW < CANVAS.w) view.cameraX = 0;
+    const limit = Math.max(0, STAGE.width - view.viewW);
+    view.cameraX = clamp(view.cameraX, 0, limit);
   }
 
   function locate(event) {
@@ -62,33 +60,36 @@ export function makeRenderer(canvas) {
     ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
   }
 
-  function shake(run, clock) {
-    const force = run.tremor || 0;
-    view.shakeX = force > 0 ? Math.sin(clock * 61) * force * 8 : 0;
-    view.shakeY = force > 0 ? Math.cos(clock * 47) * force * 5 : 0;
+  function follow(run) {
+    const limit = Math.max(0, STAGE.width - view.viewW);
+    const focus = run.mode === 'title' ? STAGE.width / 2 : (run.bird ? run.bird.x : STAGE.width / 2);
+    const wanted = view.portrait || view.viewW < STAGE.width
+      ? clamp(focus - view.viewW * 0.44, 0, limit)
+      : 0;
+    view.cameraX += (wanted - view.cameraX) * 0.22;
+    if (run.shake > 0) {
+      view.shakeX = Math.sin(run.clock * 61) * run.shake * 7;
+      view.shakeY = Math.cos(run.clock * 47) * run.shake * 4;
+    } else {
+      view.shakeX = 0;
+      view.shakeY = 0;
+    }
   }
 
   function paint(run, clock) {
-    view.pointer = view.pointer || { x: 0, y: 0, uiX: -1, uiY: -1, down: false, clicked: false };
     view.targets = [];
-    shake(run, clock);
+    follow(run);
     cssTransform();
-    ctx.fillStyle = PALETTE.charcoal;
+    ctx.fillStyle = INK.night;
     ctx.fillRect(0, 0, view.cssW, view.cssH);
     worldTransform();
     if (run.mode === 'title') {
       paintTitleBackdrop(ctx, clock);
-      ctx.save();
-      ctx.translate(view.cameraX, 0);
       paintTitleBird(ctx, clock);
-      ctx.restore();
     } else {
-      ctx.save();
-      ctx.translate(view.cameraX, 0);
       paintBackdrop(ctx, run, clock);
       paintProps(ctx, run, clock);
       paintActors(ctx, run, clock);
-      ctx.restore();
     }
     cssTransform();
     if (run.mode === 'title') paintTitle(ctx, run, view, clock);

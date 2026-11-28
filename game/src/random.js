@@ -1,29 +1,28 @@
 export function makeDice(seed) {
-  let state = (Number(seed) || 13) >>> 0;
-  if (!state) state = 0x6d2b79f5;
-
-  function roll() {
-    state ^= state << 13;
-    state >>>= 0;
-    state ^= state >>> 17;
-    state ^= state << 5;
-    state >>>= 0;
-    return state / 4294967296;
-  }
-
+  let state = (Number(seed) || 1) >>> 0;
+  const unit = () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let value = state;
+    value = Math.imul(value ^ (value >>> 15), value | 1);
+    value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
+    return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+  };
   return {
-    roll,
-    span(low, high) {
-      return low + (high - low) * roll();
+    unit,
+    between(low, high) {
+      return low + unit() * (high - low);
     },
-    whole(low, high) {
-      return Math.floor(low + (high - low + 1) * roll());
+    integer(high) {
+      return Math.floor(unit() * high);
     },
-    odds(chance) {
-      return roll() < chance;
+    choice(list) {
+      return list[Math.floor(unit() * list.length)];
     },
-    choose(items) {
-      return items[Math.floor(roll() * items.length) % items.length];
+    chance(odds) {
+      return unit() < odds;
+    },
+    angle() {
+      return unit() * Math.PI * 2;
     }
   };
 }

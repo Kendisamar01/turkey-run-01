@@ -11,11 +11,14 @@ const shippedSources = [
   'src/main.js',
   'src/config.js',
   'src/random.js',
+  'src/easing.js',
   'src/motion.js',
   'src/input.js',
   'src/audio.js',
   'src/particles.js',
   'src/powers.js',
+  'src/scoring.js',
+  'src/farmer.js',
   'src/world.js',
   'src/shot-staging.js',
   'src/renderer.js',
@@ -45,7 +48,7 @@ for (const shot of shippedShots) requireFile(join('screenshots', shot), 4096);
 
 const entry = readFileSync(join(here, 'game', 'src', 'main.js'), 'utf8');
 const requiredMarkers = [
-  '__gameDebug', 'decoy', 'chain', 'frenzy', 'soar', 'rush',
+  '__gameDebug', 'decoy', 'chain', 'cascade', 'frenzy', 'soar', 'rush',
   'cackle', 'husk', 'glide', 'fan', 'volley', 'feast', 'rally',
   'wind', 'autumn', 'halo', 'molasses'
 ];

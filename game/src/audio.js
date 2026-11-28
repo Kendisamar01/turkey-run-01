@@ -1,136 +1,105 @@
-const SCALE = [220, 261.63, 293.66, 329.63, 392, 440, 523.25, 587.33, 659.25];
+const VOICES = {
+  start: [[392, 0, 0.09], [523, 0.09, 0.09], [784, 0.18, 0.14]],
+  corn: [[880, 0, 0.07], [1174, 0.055, 0.07]],
+  golden: [[784, 0, 0.08], [1046, 0.07, 0.08], [1568, 0.14, 0.12]],
+  shield: [[660, 0, 0.11], [990, 0.08, 0.14]],
+  cider: [[523, 0, 0.1], [784, 0.08, 0.13]],
+  pepper: [[220, 0, 0.09], [330, 0.07, 0.09], [440, 0.14, 0.1]],
+  near: [[1320, 0, 0.045]],
+  smash: [[170, 0, 0.09], [120, 0.055, 0.1]],
+  hit: [[190, 0, 0.18], [92, 0.08, 0.24]],
+  hide: [[420, 0, 0.08], [280, 0.07, 0.12]],
+  dash: [[600, 0, 0.07], [900, 0.05, 0.08]],
+  lure: [[740, 0, 0.06], [560, 0.07, 0.09]],
+  stage: [[392, 0, 0.12], [494, 0.1, 0.12], [659, 0.2, 0.18]],
+  frenzy: [[330, 0, 0.1], [440, 0.08, 0.1], [660, 0.16, 0.16]],
+  soar: [[520, 0, 0.1], [780, 0.09, 0.13], [1040, 0.18, 0.16]],
+  cackle: [[760, 0, 0.06], [620, 0.06, 0.06], [880, 0.12, 0.08], [1120, 0.18, 0.1]],
+  spin: [[390, 0, 0.09], [520, 0.09, 0.09], [390, 0.18, 0.09]],
+  glide: [[480, 0, 0.11], [720, 0.09, 0.13]],
+  fan: [[690, 0, 0.07], [920, 0.06, 0.07], [1220, 0.12, 0.11]],
+  volley: [[840, 0, 0.06], [630, 0.06, 0.06], [1000, 0.12, 0.08]],
+  feast: [[440, 0, 0.1], [660, 0.09, 0.1], [880, 0.18, 0.16]],
+  rally: [[392, 0, 0.11], [523, 0.11, 0.11], [659, 0.22, 0.12], [784, 0.33, 0.16]],
+  gust: [[300, 0, 0.13], [450, 0.1, 0.12], [600, 0.2, 0.11]],
+  halo: [[560, 0, 0.16], [420, 0.14, 0.16], [280, 0.28, 0.22]],
+  cascade: [[660, 0, 0.08], [880, 0.07, 0.08], [1100, 0.14, 0.08], [1320, 0.21, 0.14]],
+  win: [[523, 0, 0.13], [659, 0.12, 0.13], [784, 0.24, 0.13], [1046, 0.36, 0.24]],
+  lose: [[330, 0, 0.16], [247, 0.14, 0.18], [165, 0.28, 0.26]],
+  beat: [[110, 0, 0.05]]
+};
 
 export function makeSoundscape() {
-  let audio = null;
-  let output = null;
-  let audible = true;
-  let lastBeat = -1;
+  let context = null;
+  let master = null;
+  let enabled = true;
+  let beatClock = 0;
 
   function wake() {
-    if (audio || typeof window === 'undefined') return Boolean(audio);
-    const Engine = window.AudioContext || window.webkitAudioContext;
-    if (!Engine) return false;
-    try {
-      audio = new Engine();
-      output = audio.createGain();
-      output.gain.value = audible ? 0.21 : 0;
-      output.connect(audio.destination);
-      if (audio.state === 'suspended') audio.resume().catch(() => {});
-    } catch {
-      audio = null;
-      output = null;
+    if (context) {
+      if (context.state === 'suspended') context.resume().catch(() => {});
+      return;
     }
-    return Boolean(audio);
+    const AudioEngine = globalThis.AudioContext || globalThis.webkitAudioContext;
+    if (!AudioEngine) return;
+    try {
+      context = new AudioEngine();
+      master = context.createGain();
+      master.gain.value = 0.16;
+      master.connect(context.destination);
+      if (context.state === 'suspended') context.resume().catch(() => {});
+    } catch {
+      context = null;
+      master = null;
+    }
   }
 
-  function note(frequency, span, wave, level, finish) {
-    if (!audio || !output || !audible) return;
-    const now = audio.currentTime;
-    const oscillator = audio.createOscillator();
-    const envelope = audio.createGain();
-    oscillator.type = wave || 'triangle';
-    oscillator.frequency.setValueAtTime(frequency, now);
-    if (finish) oscillator.frequency.exponentialRampToValueAtTime(Math.max(45, finish), now + span);
-    envelope.gain.setValueAtTime(0.0001, now);
-    envelope.gain.exponentialRampToValueAtTime(Math.max(0.001, level), now + 0.014);
-    envelope.gain.exponentialRampToValueAtTime(0.0001, now + span);
-    oscillator.connect(envelope);
-    envelope.connect(output);
-    oscillator.start(now);
-    oscillator.stop(now + span + 0.02);
+  function tone(frequency, offset, length, strength, glide) {
+    if (!context || !master || !enabled) return;
+    const start = context.currentTime + offset;
+    const osc = context.createOscillator();
+    const gain = context.createGain();
+    osc.type = glide ? 'triangle' : 'square';
+    osc.frequency.setValueAtTime(frequency, start);
+    if (glide) osc.frequency.exponentialRampToValueAtTime(Math.max(40, frequency * glide), start + length);
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(Math.max(0.001, strength), start + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + length);
+    osc.connect(gain);
+    gain.connect(master);
+    osc.start(start);
+    osc.stop(start + length + 0.03);
   }
 
-  function hiss(span, level, cutoff) {
-    if (!audio || !output || !audible) return;
-    const now = audio.currentTime;
-    const frames = Math.max(1, Math.floor(audio.sampleRate * span));
-    const buffer = audio.createBuffer(1, frames, audio.sampleRate);
-    const samples = buffer.getChannelData(0);
-    for (let i = 0; i < frames; i += 1) samples[i] = (Math.random() * 2 - 1) * (1 - i / frames);
-    const source = audio.createBufferSource();
-    const filter = audio.createBiquadFilter();
-    const envelope = audio.createGain();
-    filter.type = 'lowpass';
-    filter.frequency.value = cutoff || 2100;
-    envelope.gain.setValueAtTime(Math.max(0.001, level), now);
-    envelope.gain.exponentialRampToValueAtTime(0.0001, now + span);
-    source.buffer = buffer;
-    source.connect(filter);
-    filter.connect(envelope);
-    envelope.connect(output);
-    source.start(now);
-    source.stop(now + span);
+  function cue(name, glide) {
+    if (!enabled || !context) return;
+    const notes = VOICES[name];
+    if (!notes) return;
+    for (const [frequency, offset, length] of notes) tone(frequency, offset, length, 0.22, glide);
   }
 
-  function chord(notes, gap, span, wave, level, slide) {
-    notes.forEach((frequency, index) => {
-      window.setTimeout(() => note(frequency, span, wave, level, slide ? frequency * slide : 0), index * gap);
-    });
-  }
-
-  const basic = {
-    start() { chord([330, 494, 659], 80, 0.22, 'triangle', 0.17, 1.2); },
-    corn() { note(720, 0.09, 'sine', 0.17, 1040); },
-    golden() { chord([784, 1175], 70, 0.19, 'triangle', 0.19, 1.3); },
-    shield() { note(392, 0.2, 'sine', 0.2, 610); },
-    cider() { note(494, 0.16, 'sine', 0.18, 760); },
-    pepper() { hiss(0.16, 0.16, 2700); note(230, 0.2, 'sawtooth', 0.12, 360); },
-    hide() { note(210, 0.18, 'sine', 0.16, 150); },
-    dash() { hiss(0.12, 0.14, 3400); note(620, 0.1, 'triangle', 0.12, 910); },
-    lure() { chord([540, 400], 75, 0.13, 'square', 0.1, 0.72); },
-    hit() { hiss(0.3, 0.3, 950); note(180, 0.28, 'sawtooth', 0.17, 72); },
-    smash() { hiss(0.17, 0.2, 2800); note(340, 0.12, 'square', 0.11, 170); },
-    near() { note(900, 0.08, 'sine', 0.1, 1220); },
-    stage() { chord([294, 440, 587], 95, 0.25, 'triangle', 0.15, 1.25); },
-    win() { chord([392, 494, 587, 784, 988], 125, 0.32, 'triangle', 0.18, 1.15); },
-    lose() { chord([392, 330, 262, 196], 145, 0.28, 'sawtooth', 0.12, 0.72); },
-    halo() { chord([880, 660, 494, 330], 115, 0.42, 'sine', 0.19, 0.55); hiss(0.38, 0.09, 1400); }
-  };
-
-  const powerNotes = {
-    frenzy: [330, 440, 554, 659],
-    soar: [392, 523, 659, 880],
-    cackle: [660, 494, 784, 523],
-    spin: [294, 392, 494, 587],
-    glide: [349, 466, 587, 698],
-    fan: [440, 554, 659, 880],
-    volley: [587, 494, 659, 784],
-    feast: [262, 330, 392, 523],
-    rally: [220, 330, 440, 660],
-    gust: [392, 587, 784, 988]
-  };
-
-  for (const name of Object.keys(powerNotes)) {
-    basic[name] = () => {
-      chord(powerNotes[name], 68, 0.19, 'triangle', 0.15, 1.22);
-      if (name === 'gust' || name === 'cackle' || name === 'spin') hiss(0.22, 0.1, 3100);
-    };
+  function update(run, delta) {
+    if (!context || !enabled || run.mode !== 'play') return;
+    beatClock += delta;
+    const tempo = run.distance > 600 ? 0.31 : 0.42;
+    if (beatClock >= tempo) {
+      beatClock = 0;
+      cue('beat');
+      if (run.meters.halo.active > 0) tone(720, 0, 0.07, 0.035, 0.8);
+    }
   }
 
   return {
     wake,
-    cue(name) {
-      if (!audible) return;
-      wake();
-      const play = basic[name];
-      if (play) play();
-    },
+    cue,
+    update,
     toggle() {
-      audible = !audible;
-      if (output) output.gain.value = audible ? 0.21 : 0;
-      return audible;
+      enabled = !enabled;
+      if (master) master.gain.value = enabled ? 0.16 : 0;
+      return enabled;
     },
     isOn() {
-      return audible;
-    },
-    update(run) {
-      if (!audio || !audible || run.mode !== 'play') return;
-      const beat = Math.floor(run.elapsed * 2.15);
-      if (beat === lastBeat) return;
-      lastBeat = beat;
-      const noteValue = SCALE[(beat * 3 + run.actIndex) % SCALE.length];
-      note(noteValue, 0.17, 'triangle', 0.042, noteValue);
-      if (beat % 4 === 0) note(noteValue / 2, 0.34, 'sine', 0.038, noteValue / 2);
+      return enabled;
     }
   };
 }

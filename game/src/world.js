@@ -1,12 +1,18 @@
-import { ACTS, PALETTE, RECORD_KEY, RULES, actAt, actIndexAt, chainPower, limit, settle } from './config.js';
+import { ACTS, INK, RECORD_KEY, STAGE, TUNE, actFor, actNumber, clamp, ramp, smooth01 } from './config.js';
 import { makeDice } from './random.js';
-import { makeEmitter } from './particles.js';
+import { approach } from './easing.js';
+import { makeParticles } from './particles.js';
 import {
-  advancePowers, boostFrom, feedPowers, ignitePower, isRunning,
-  makePowers, reportPowers, resetPowers, stagePower
+  describeMeters, feedMeters, fillMeter, ignite, makeMeters,
+  resetMeters, running, stageMeter, tickMeters
 } from './powers.js';
+import {
+  award, buildChain, cascadeShare, freshCascade, freshChain,
+  scoringFactor, shatterChain, tickScoring
+} from './scoring.js';
+import { farmerSafe, updateFarmer } from './farmer.js';
 
-const COACH = [
+const LESSONS = [
   { key: 'move', text: 'ARROWS / WASD  —  run' },
   { key: 'hide', text: 'SPACE  —  hide in the hay' },
   { key: 'dash', text: 'SHIFT  —  dodge the grab' },
@@ -24,18 +30,17 @@ const COACH = [
   { key: 'rally', text: 'U  —  gobble rally' }
 ];
 
-const POWER_TRIGGERS = {
+const POWER_ACTIONS = {
   frenzy: 'frenzy', soar: 'soar', cackle: 'cackle', spin: 'spin',
   glide: 'glide', fan: 'fan', volley: 'volley', feast: 'feast',
   rally: 'rally', gust: 'gust', halo: 'halo'
 };
 
-const DANGERS = new Set(['knife', 'pan', 'oven', 'steam', 'roller', 'rake', 'pie']);
+const HAZARDS = new Set(['knife', 'pan', 'oven', 'steam', 'roller', 'rake', 'pie']);
 const TREATS = new Set(['corn', 'golden', 'shield', 'cider', 'chili']);
-const SHELTER = new Set(['hay', 'barrel']);
-const COMBO_POOLS = ['glide', 'fan', 'volley', 'feast', 'rally', 'halo'];
+const COVER = new Set(['hay', 'barrel']);
 
-function savedBest() {
+function readBest() {
   try {
     const value = Number(globalThis.localStorage?.getItem(RECORD_KEY));
     return Number.isFinite(value) && value > 0 ? value : 0;
@@ -44,367 +49,337 @@ function savedBest() {
   }
 }
 
-function makeBird() {
+function freshBird() {
   return {
-    x: 420, y: 520, baseY: 520,
-    vx: 0, vy: 0, wing: 0, bob: 0, lean: 0, squash: 1, stride: 0,
+    x: 418, y: 520, baseY: 520,
+    vx: 0, vy: 0, lean: 0, squash: 1,
+    wing: 0, bob: 0, stride: 0, lift: 0,
     hidden: false, veil: 0, veilWait: 0,
-    burst: 0, dodge: 0, dashWait: 0,
-    mercy: 0, shield: 0, shieldGlow: 0, lift: 0
+    burst: 0, dodge: 0, burstWait: 0,
+    mercy: 0, shield: 0, shieldGlow: 0
   };
 }
 
-function makeFarmer() {
+function freshFarmer() {
   return {
-    x: 150, y: 550, goalY: 550, mood: 'patrol',
-    stun: 0, confuse: 0, pounce: 0, wait: 5, net: 0, lean: 0
+    x: 146, y: 548, goalY: 520, mood: 'patrol',
+    stun: 0, confuse: 0, lunge: 0, wait: 5, net: 0, lean: 0
   };
 }
 
-function makeState(seed) {
-  const dice = makeDice(seed);
+function freshState(seed) {
+  const safeSeed = Number(seed) || 1;
   return {
-    seed,
-    dice,
+    seed: safeSeed,
+    dice: makeDice(safeSeed),
+    fx: makeParticles(makeDice(safeSeed + 733)),
     mode: 'title',
-    staged: false,
     outcome: '',
-    elapsed: 0,
+    staged: false,
+    clock: 0,
     distance: 0,
     progress: 0,
+    pace: TUNE.beginPace,
     score: 0,
-    best: savedBest(),
+    best: readBest(),
     lives: 4,
-    pace: RULES.pace,
     act: ACTS[0],
     actIndex: 0,
-    spotted: 0,
-    nearCover: false,
+    intro: TUNE.introTime,
+    warned: false,
+    alert: 0,
+    sneakClock: 0,
+    sneaks: 0,
     smashes: 0,
     corns: 0,
     dodges: 0,
-    sneaks: 0,
+    cover: false,
     golden: 0,
-    lureWait: 0,
-    intro: RULES.introTime,
-    warned: false,
     chili: { active: 0, span: 2.5, uses: 0, flare: 0 },
-    bird: makeBird(),
-    farmer: makeFarmer(),
+    lureWait: 0,
+    spawnTimer: 0.34,
+    scorePulse: 0,
+    flash: 0,
+    bruise: 0,
+    shake: 0,
+    freeze: 0,
+    bird: freshBird(),
+    farmer: freshFarmer(),
     props: [],
-    spawn: 0.32,
     decoys: [],
-    powers: makePowers(),
-    fx: makeEmitter(makeDice(seed + 91)),
-    chain: { count: 0, peak: 0, left: 0, mult: 1, pulse: 0, note: '' },
+    meters: makeMeters(),
+    chain: freshChain(),
+    cascade: freshCascade(),
     pops: [],
     banner: null,
-    coach: { used: {}, time: 0, gone: false, hint: COACH[0].text, index: 0 },
-    scorePulse: 0,
-    flare: 0,
-    bruise: 0,
-    tremor: 0,
-    still: 0
+    coach: { seen: {}, time: 0, hint: LESSONS[0].text, index: 0, done: false }
   };
 }
 
 export function makeRun(seed) {
-  return makeState(seed);
+  return freshState(seed);
 }
 
-export function restartRun(run, seed) {
-  Object.assign(run, makeState(seed));
-  run.mode = 'play';
-  announceBanner(run, 'GO!', 'Gobble corn · dodge the farmer · press H to slow time', PALETTE.honeyPale, 2.4);
+export function restartRun(state, seed) {
+  Object.assign(state, freshState(seed));
+  state.mode = 'play';
+  showBanner(state, 'GO!', 'Gobble corn · dodge the farmer · press H to slow time', INK.syrupLight, 2.4);
 }
 
-export function resetBird(run) {
-  Object.assign(run.bird, makeBird());
+export function showBanner(state, title, note, tint, span) {
+  state.banner = { title, note, tint, left: span, span, age: 0 };
 }
 
-export function resetFarmer(run) {
-  Object.assign(run.farmer, makeFarmer());
+export function teach(state, key) {
+  if (state.coach.seen[key]) return;
+  state.coach.seen[key] = true;
+  state.coach.time = 1.7;
 }
 
-export function resetPowersForRun(run) {
-  resetPowers(run.powers);
-}
-
-export function announceBanner(run, title, note, tint, span) {
-  run.banner = { title, note, tint, left: span, span, age: 0 };
-}
-
-export function teach(run, key) {
-  if (!run.coach.used[key]) {
-    run.coach.used[key] = true;
-    run.coach.time = 1.6;
-  }
-}
-
-function addProp(run, kind, x, y, extras) {
-  const prop = {
+function addProp(state, kind, x, y, extra) {
+  const item = {
     kind, x, y,
     vx: 0,
-    phase: run.dice.span(0, Math.PI * 2),
-    cycle: run.dice.span(0.9, 1.25),
+    phase: state.dice.angle(),
+    cycle: state.dice.between(0.9, 1.22),
+    size: state.dice.between(0.9, 1.1),
     lit: true,
-    smashed: false,
     used: false,
-    sway: run.dice.span(0, 6.28),
-    size: run.dice.span(0.9, 1.1)
+    smashed: false
   };
-  if (extras) Object.assign(prop, extras);
-  run.props.push(prop);
-  return prop;
+  if (extra) Object.assign(item, extra);
+  state.props.push(item);
+  return item;
 }
 
-export function seedProps(run, entries) {
-  run.props.length = 0;
-  for (const entry of entries) addProp(run, entry[0], entry[1], entry[2], entry[3]);
+export function seedProps(state, entries) {
+  state.props.length = 0;
+  for (const entry of entries) addProp(state, entry[0], entry[1], entry[2], entry[3]);
 }
 
-function spawnProp(run) {
-  const ramp = limit(run.distance / RULES.goal, 0, 1);
-  run.spawn = run.dice.span(RULES.spawnNear + RULES.spawnShrink * ramp, RULES.spawnFar + RULES.spawnShrink * ramp);
-  const x = run.dice.span(1235, 1410);
-  const y = run.dice.span(348, 650);
-  const roll = run.dice.roll();
-  if (run.distance > RULES.ovenFrom && roll < 0.14) {
-    addProp(run, 'oven', x, 592, { cycle: run.dice.span(0.95, 1.18), phase: run.dice.span(0, 3) });
-  } else if (run.distance > RULES.steamFrom && roll < 0.25) {
-    addProp(run, 'steam', x, 650, { cycle: run.dice.span(0.9, 1.2), phase: run.dice.span(0, 3) });
-  } else if (run.distance > RULES.rollerFrom && roll < 0.34) {
-    addProp(run, 'roller', x, 636, { vx: -run.dice.span(40, 82) });
-  } else if (run.distance > RULES.knifeFrom && roll < 0.47) {
-    addProp(run, run.dice.choose(['knife', 'pan']), x, y, { cycle: run.dice.span(0.8, 1.4) });
-  } else if (run.distance > 180 && roll < 0.55) {
-    addProp(run, run.dice.choose(['rake', 'pie']), x, y);
-  } else if (run.distance > RULES.ciderFrom && roll < 0.62) {
-    addProp(run, 'cider', x, y);
-  } else if (run.distance > RULES.chiliFrom && roll < 0.69) {
-    addProp(run, 'chili', x, y);
-  } else if (roll < 0.76) {
-    addProp(run, run.dice.choose(['hay', 'barrel']), x, 610);
-  } else if (roll < 0.82) {
-    addProp(run, 'shield', x, y);
-  } else if (roll < 0.9) {
-    addProp(run, 'golden', x, y);
+function spawnProp(state) {
+  const warmth = ramp(state.distance, 80, 820);
+  const timer = smooth01(ramp(state.distance, 0, STAGE.goal));
+  state.spawnTimer = state.dice.between(TUNE.spawnStart, TUNE.spawnStart + TUNE.spawnJitter) - TUNE.spawnEnd * 0.42 - timer * 0.12;
+  const x = state.dice.between(1230, 1410);
+  const y = state.dice.between(346, 652);
+  const roll = state.dice.unit();
+
+  if (state.distance > TUNE.firstOven && roll < 0.08 + warmth * 0.07) {
+    addProp(state, 'oven', x, 592, { cycle: state.dice.between(0.95, 1.18) });
+  } else if (state.distance > TUNE.firstSteam && roll < 0.18 + warmth * 0.08) {
+    addProp(state, 'steam', x, 648, { phase: state.dice.between(0, 3) });
+  } else if (state.distance > TUNE.firstRoller && roll < 0.26 + warmth * 0.06) {
+    addProp(state, 'roller', x, 636, { vx: -state.dice.between(42, 78) });
+  } else if (state.distance > TUNE.firstKnife && roll < 0.40 + warmth * 0.08) {
+    addProp(state, state.dice.choice(['knife', 'pan']), x, y, { cycle: state.dice.between(0.82, 1.4) });
+  } else if (state.distance > 178 && roll < 0.49 + warmth * 0.04) {
+    addProp(state, state.dice.choice(['rake', 'pie']), x, y);
+  } else if (state.distance > TUNE.firstCider && roll < 0.56) {
+    addProp(state, 'cider', x, y);
+  } else if (state.distance > TUNE.firstChili && roll < 0.63) {
+    addProp(state, 'chili', x, y);
+  } else if (roll < 0.72) {
+    addProp(state, state.dice.choice(['hay', 'barrel']), x, 610);
+  } else if (roll < 0.79) {
+    addProp(state, 'shield', x, y);
+  } else if (roll < 0.89) {
+    addProp(state, 'golden', x, y);
   } else {
-    addProp(run, 'corn', x, y);
+    addProp(state, 'corn', x, y);
   }
 }
 
-export function scoreFactor(run) {
-  return run.chain.mult *
-    (run.golden > 0 ? 2 : 1) *
-    (run.chili.active > 0 ? 1.8 : 1) *
-    boostFrom(run.powers);
-}
-
-export function award(run, base, label, tint, x, y) {
-  const gained = base * scoreFactor(run);
-  run.score += gained;
-  run.scorePulse = 1;
-  if (label) {
-    run.pops.push({ text: `${label}${Math.round(gained)}`, tint: tint || PALETTE.parchment, x, y, life: 1, span: 1 });
-    if (run.pops.length > 30) run.pops.splice(0, run.pops.length - 30);
+function cascadeBurst(state, audio) {
+  audio?.cue('cascade');
+  const bird = state.bird;
+  state.fx.halo(bird.x, bird.y, INK.syrupLight, 30);
+  state.fx.spark(bird.x, bird.y, [INK.syrupLight, INK.butter, INK.parchment], 34, 250);
+  state.shake = Math.max(state.shake, 1.2);
+  state.flash = Math.max(state.flash, 0.35);
+  showBanner(state, 'HARVEST CASCADE!', 'x2.2 points · syrup shockwave clears the lane', INK.syrupLight, 2.2);
+  award(state, 480, 'CASCADE +', INK.syrupLight, bird.x, bird.y - 60, state.meters);
+  for (const item of state.props) {
+    if (!HAZARDS.has(item.kind) || item.used || item.smashed) continue;
+    if (item.x > bird.x - 30 && item.x < bird.x + 280 && Math.abs(item.y - bird.y) < 190) smashItem(state, item, audio, 'SYRUP POP');
   }
-  return gained;
 }
 
-function chainUp(run, amount, note) {
-  run.chain.count = Math.min(RULES.chainMax, run.chain.count + amount);
-  run.chain.peak = Math.max(run.chain.peak, run.chain.count);
-  run.chain.left = RULES.chainWindow;
-  run.chain.mult = chainPower(run.chain.count);
-  run.chain.pulse = 1;
-  if (note) run.chain.note = note;
+function chainUp(state, amount, note, audio) {
+  if (buildChain(state, amount, note)) cascadeBurst(state, audio);
 }
 
-function chainDrop(run) {
-  run.chain.count = 0;
-  run.chain.left = 0;
-  run.chain.mult = 1;
-  run.chain.pulse = 0;
-  run.chain.note = '';
+function feedEverything(state, event, amount) {
+  feedMeters(state.meters, event, amount);
+  feedMeters(state.meters, 'near', amount * 0.25);
 }
 
-function chargeAll(run, event, amount) {
-  feedPowers(run.powers, event, amount);
-}
-
-function poolBonus(run, extra) {
-  for (const name of COMBO_POOLS) run.powers[name].items += extra;
-}
-
-function hurt(run, sound, cause) {
-  const bird = run.bird;
-  if (bird.mercy > 0) return;
-  if (bird.shield > 0) {
-    bird.shield = 0;
-    bird.shieldGlow = RULES.shieldGlow;
-    bird.mercy = 1.25;
-    run.spotted = Math.max(0, run.spotted - 1.4);
-    run.farmer.stun = Math.max(run.farmer.stun, 0.95);
-    run.flare = Math.max(run.flare, 0.35);
-    run.tremor = Math.max(run.tremor, 1);
-    run.fx.halo(bird.x, bird.y, PALETTE.frost, 28);
-    run.pops.push({ text: 'SHIELD SAVED YOU', tint: PALETTE.frost, x: bird.x, y: bird.y - 50, life: 1, span: 1 });
-    sound?.cue('shield');
-    return;
-  }
-  run.lives -= 1;
-  bird.hidden = false;
-  bird.veil = 0;
-  bird.mercy = RULES.mercy;
-  run.spotted = Math.max(run.spotted, 1.6);
-  run.flare = Math.max(run.flare, 0.7);
-  run.bruise = Math.max(run.bruise, 0.45);
-  run.tremor = Math.max(run.tremor, 1.4);
-  run.still = RULES.impactFreeze;
-  chainDrop(run);
-  run.fx.burst(18, bird.x, bird.y, 'leaf', [PALETTE.plume, PALETTE.plumePale, PALETTE.alarm]);
-  announceBanner(run, 'OUCH!', `Watch out for ${cause || 'the farmer'}`, PALETTE.alarm, 1.15);
-  sound?.cue('hit');
-  if (run.lives <= 0) finishRun(run, 'caught', sound);
-}
-
-function collect(run, item, sound) {
+function collectItem(state, item, audio) {
   item.used = true;
   const x = item.x;
   const y = item.y - 18;
   if (item.kind === 'corn') {
-    award(run, 270, 'CORN +', PALETTE.honeyPale, x, y);
-    run.corns += 1;
-    chainUp(run, 1);
-    chargeAll(run, 'corn', 14);
-    run.fx.burst(8, x, y, 'spark', [PALETTE.honeyPale, PALETTE.honey]);
-    sound?.cue('corn');
+    award(state, 340, 'CORN +', INK.syrupLight, x, y, state.meters);
+    state.corns += 1;
+    chainUp(state, 1, '', audio);
+    feedEverything(state, 'pick', 1);
+    state.fx.spark(x, y, [INK.butter, INK.syrupLight], 9, 150);
+    audio?.cue('corn');
   } else if (item.kind === 'golden') {
-    award(run, 330, 'GOLDEN +', PALETTE.honeyPale, x, y);
-    run.corns += 1;
-    run.golden = 7.2;
-    chainUp(run, 2, 'GOLDEN STREAK');
-    chargeAll(run, 'corn', 30);
-    run.fx.burst(20, x, y, 'spark', [PALETTE.honeyPale, PALETTE.honey, PALETTE.parchment]);
-    run.fx.halo(x, y, PALETTE.honey, 18);
-    sound?.cue('golden');
+    award(state, 430, 'GOLDEN +', INK.syrupLight, x, y, state.meters);
+    state.corns += 1;
+    state.golden = 7.4;
+    chainUp(state, 2, 'GOLDEN STREAK', audio);
+    feedEverything(state, 'pick', 2.2);
+    state.fx.spark(x, y, [INK.butter, INK.cream, INK.parchment], 22, 210);
+    state.fx.halo(x, y, INK.butter, 19);
+    audio?.cue('golden');
   } else if (item.kind === 'shield') {
-    award(run, 230, 'SHIELD!', PALETTE.frost, x, y);
-    run.bird.shield = 1;
-    chainUp(run, 2);
-    chargeAll(run, 'smash', 22);
-    run.fx.halo(x, y, PALETTE.frost, 20);
-    sound?.cue('shield');
+    award(state, 280, 'SHIELD!', INK.steam, x, y, state.meters);
+    state.bird.shield = 1;
+    chainUp(state, 2, 'SHIELD', audio);
+    feedEverything(state, 'smash', 1.2);
+    state.fx.halo(x, y, INK.steam, 22);
+    audio?.cue('shield');
   } else if (item.kind === 'cider') {
-    award(run, 190, 'CIDER +', PALETTE.cider, x, y);
-    chainUp(run, 1);
-    feedPowers(run.powers, 'corn', 56);
-    feedPowers(run.powers, 'near', 30);
-    run.fx.puff(x, y, PALETTE.cider, 14);
-    sound?.cue('cider');
+    award(state, 230, 'CIDER +', INK.cider, x, y, state.meters);
+    chainUp(state, 1, '', audio);
+    feedMeters(state.meters, 'pick', 4.2);
+    state.fx.puff(x, y, INK.cider, 14);
+    audio?.cue('cider');
   } else if (item.kind === 'chili') {
-    award(run, 250, 'CHILI RUSH!', PALETTE.chili, x, y);
-    run.chili.active = 2.5;
-    run.chili.span = 2.5;
-    run.chili.uses += 1;
-    run.chili.flare = 1;
-    run.bird.mercy = Math.max(run.bird.mercy, 0.6);
-    run.farmer.stun = Math.max(run.farmer.stun, 0.55);
-    chainUp(run, 2, 'CHILI RUSH');
-    chargeAll(run, 'smash', 32);
-    run.fx.burst(22, x, y, 'spark', [PALETTE.chili, PALETTE.honey]);
-    run.tremor = Math.max(run.tremor, 0.85);
-    sound?.cue('pepper');
-    teach(run, 'chili');
+    award(state, 300, 'CHILI RUSH!', INK.pepper, x, y, state.meters);
+    state.chili.active = 2.5;
+    state.chili.span = 2.5;
+    state.chili.uses += 1;
+    state.chili.flare = 1;
+    state.bird.mercy = Math.max(state.bird.mercy, 0.6);
+    state.farmer.stun = Math.max(state.farmer.stun, 0.55);
+    chainUp(state, 2, 'CHILI RUSH', audio);
+    feedEverything(state, 'smash', 1.8);
+    state.fx.spark(x, y, [INK.pepper, INK.butter], 24, 230);
+    state.shake = Math.max(state.shake, 0.9);
+    audio?.cue('pepper');
+    teach(state, 'chili');
   }
-  poolBonus(run, 1);
 }
 
-function demolish(run, item, sound, tag) {
-  if (item.smashed || item.used) return;
+function smashItem(state, item, audio, label) {
+  if (item.used || item.smashed) return;
   item.smashed = true;
-  award(run, 220, tag || 'SMASH +', PALETTE.honeyPale, item.x, item.y - 16);
-  run.smashes += 1;
-  chainUp(run, 1, tag || 'SMASH');
-  chargeAll(run, 'smash', 20);
-  run.fx.burst(16, item.x, item.y, 'spark', [PALETTE.honeyPale, PALETTE.honey, PALETTE.parchment]);
-  run.tremor = Math.max(run.tremor, 0.55);
-  sound?.cue('smash');
-  poolBonus(run, 1);
+  award(state, 280, label || 'SMASH +', INK.syrupLight, item.x, item.y - 16, state.meters);
+  state.smashes += 1;
+  chainUp(state, 1, label || 'SMASH', audio);
+  feedEverything(state, 'smash', 1);
+  state.fx.spark(item.x, item.y, [INK.parchment, INK.butter, INK.cream], 17, 200);
+  state.shake = Math.max(state.shake, 0.6);
+  audio?.cue('smash');
 }
 
-function justMissed(run, item, sound) {
+function closeCall(state, item, audio) {
   if (item.used) return;
   item.used = true;
-  award(run, 190, 'CLOSE!', PALETTE.parchment, item.x, item.y - 12);
-  run.dodges += 1;
-  chainUp(run, 1);
-  chargeAll(run, 'near', 15);
-  run.fx.puff(item.x, item.y, PALETTE.parchmentDim, 8);
-  sound?.cue('near');
-  poolBonus(run, 1);
+  award(state, 250, 'CLOSE!', INK.parchment, item.x, item.y - 12, state.meters);
+  state.dodges += 1;
+  chainUp(state, 1, 'CLOSE CALL', audio);
+  feedEverything(state, 'near', 1);
+  state.fx.puff(item.x, item.y, INK.faded, 9);
+  audio?.cue('near');
 }
 
-function triggerPower(run, name, controls, sound) {
-  if (!controls.take(POWER_TRIGGERS[name])) return;
-  if (!ignitePower(run.powers, name, sound)) return;
-  const bird = run.bird;
-  run.fx.burst(26, bird.x, bird.y, 'spark', [PALETTE.parchment, PALETTE.honeyPale]);
-  run.fx.halo(bird.x, bird.y, PALETTE.honeyPale, 30);
-  run.tremor = Math.max(run.tremor, 1.15);
-  run.flare = Math.max(run.flare, 0.36);
-  teach(run, name);
+function hurtBird(state, audio, cause) {
+  const bird = state.bird;
+  if (bird.mercy > 0) return;
+  if (bird.shield > 0) {
+    bird.shield = 0;
+    bird.shieldGlow = TUNE.shieldFlash;
+    bird.mercy = 1.2;
+    state.alert = Math.max(0, state.alert - 1.4);
+    state.farmer.stun = Math.max(state.farmer.stun, 0.95);
+    state.flash = Math.max(state.flash, 0.3);
+    state.shake = Math.max(state.shake, 1);
+    state.fx.halo(bird.x, bird.y, INK.steam, 28);
+    state.pops.push({ text: 'SHIELD SAVED YOU', tint: INK.steam, x: bird.x, y: bird.y - 50, life: 1, span: 1 });
+    audio?.cue('shield');
+    return;
+  }
+  state.lives -= 1;
+  bird.hidden = false;
+  bird.veil = 0;
+  bird.mercy = TUNE.mercyTime;
+  state.alert = Math.max(state.alert, 1.6);
+  state.flash = Math.max(state.flash, 0.65);
+  state.bruise = Math.max(state.bruise, 0.45);
+  state.shake = Math.max(state.shake, 1.5);
+  state.freeze = TUNE.hitStop;
+  shatterChain(state);
+  state.fx.spark(bird.x, bird.y, [INK.plume || INK.rust, INK.cream, INK.alarm], 20, 190);
+  showBanner(state, 'OUCH!', `Watch out for ${cause || 'the farmer'}`, INK.alarm, 1.15);
+  audio?.cue('hit');
+  if (state.lives <= 0) finishRun(state, 'caught', audio);
+}
+
+function ignitePower(state, name, controls, audio) {
+  if (!controls.take(POWER_ACTIONS[name])) return;
+  if (!ignite(state.meters, name, audio)) return;
+  const bird = state.bird;
+  state.fx.spark(bird.x, bird.y, [INK.cream, INK.butter], 28, 230);
+  state.fx.halo(bird.x, bird.y, INK.cream, 30);
+  state.shake = Math.max(state.shake, 1.15);
+  state.flash = Math.max(state.flash, 0.32);
+  teach(state, name);
+
   if (name === 'frenzy') {
-    run.farmer.stun = Math.max(run.farmer.stun, 1);
-    run.spotted = Math.max(0, run.spotted - 0.5);
-    chainUp(run, 2, 'FRENZY');
-    announceBanner(run, 'GOBBLE FRENZY!', 'Triple points · farmer stunned', PALETTE.honeyPale, 1.8);
+    state.farmer.stun = Math.max(state.farmer.stun, 1);
+    state.alert = Math.max(0, state.alert - 0.5);
+    chainUp(state, 2, 'FRENZY', audio);
+    showBanner(state, 'GOBBLE FRENZY!', 'Triple points · farmer stunned', INK.butter, 1.8);
   } else if (name === 'soar') {
     bird.hidden = false;
     bird.veil = 0;
     bird.mercy = Math.max(bird.mercy, 1.2);
-    run.fx.puff(bird.x, bird.y, PALETTE.blush, 16);
-    announceBanner(run, 'CIDER SOAR!', 'Float over the hazard lane', PALETTE.blush, 1.7);
+    state.fx.puff(bird.x, bird.y, INK.blush, 17);
+    showBanner(state, 'CIDER SOAR!', 'Float over the hazard lane', INK.blush, 1.7);
   } else if (name === 'cackle') {
-    run.farmer.confuse = Math.max(run.farmer.confuse, 3.1);
-    run.farmer.mood = 'confused';
-    run.spotted = 0;
-    chainUp(run, 3, 'CACKLE');
-    announceBanner(run, 'CACKLE BLAST!', 'Hazards ahead become points', PALETTE.parchment, 1.8);
+    state.farmer.confuse = Math.max(state.farmer.confuse, 3.1);
+    state.farmer.mood = 'confused';
+    state.alert = 0;
+    chainUp(state, 3, 'CACKLE', audio);
+    showBanner(state, 'CACKLE BLAST!', 'Hazards ahead become points', INK.parchment, 1.8);
   } else if (name === 'spin') {
-    chainUp(run, 2, 'HUSK SPIN');
-    announceBanner(run, 'HUSK SPIN!', 'Corn comes to you', PALETTE.straw, 1.7);
+    chainUp(state, 2, 'HUSK SPIN', audio);
+    showBanner(state, 'HUSK SPIN!', 'Corn comes to you', INK.wheat, 1.7);
   } else if (name === 'glide') {
-    chainUp(run, 2, 'GRAVY GLIDE');
-    announceBanner(run, 'GRAVY GLIDE!', 'Skim the knives for a combo', PALETTE.toffee, 1.7);
+    chainUp(state, 2, 'GRAVY GLIDE', audio);
+    showBanner(state, 'GRAVY GLIDE!', 'Skim knives for an easy combo', INK.amber, 1.7);
   } else if (name === 'fan') {
-    chainUp(run, 2, 'FEATHER FAN');
-    announceBanner(run, 'FEATHER FAN!', '2.2x points · extended reach', PALETTE.parchment, 1.7);
+    chainUp(state, 2, 'FEATHER FAN', audio);
+    showBanner(state, 'FEATHER FAN!', '2.2x points · long reach', INK.parchment, 1.7);
   } else if (name === 'volley') {
-    chainUp(run, 2, 'CRANBERRY VOLLEY');
-    announceBanner(run, 'CRANBERRY VOLLEY!', 'Berries clear the lane', PALETTE.berryPale, 1.7);
+    chainUp(state, 2, 'CRANBERRY VOLLEY', audio);
+    showBanner(state, 'CRANBERRY VOLLEY!', 'Berries clear the lane', INK.berryLight, 1.7);
   } else if (name === 'feast') {
-    chainUp(run, 2, 'HARVEST FEAST');
-    announceBanner(run, 'HARVEST FEAST!', '2.6x points · gather the harvest', PALETTE.honey, 1.7);
+    chainUp(state, 2, 'HARVEST FEAST', audio);
+    showBanner(state, 'HARVEST FEAST!', '2.6x points · gather the harvest', INK.gold, 1.7);
   } else if (name === 'rally') {
-    run.farmer.stun = Math.max(run.farmer.stun, 1.6);
-    run.farmer.confuse = Math.max(run.farmer.confuse, 1.6);
-    chainUp(run, 3, 'GOBBLE RALLY');
-    announceBanner(run, 'GOBBLE RALLY!', '2.8x points · convoy passage', PALETTE.convoyPale, 2);
+    state.farmer.stun = Math.max(state.farmer.stun, 1.6);
+    state.farmer.confuse = Math.max(state.farmer.confuse, 1.6);
+    chainUp(state, 3, 'GOBBLE RALLY', audio);
+    showBanner(state, 'GOBBLE RALLY!', '2.8x points · convoy passage', INK.sky, 2);
   } else if (name === 'gust') {
-    chainUp(run, 3, 'AUTUMN GUST');
-    announceBanner(run, 'AUTUMN GUST!', 'Leaves sweep hazards away', PALETTE.breezePale, 2);
-    for (const item of run.props) {
+    chainUp(state, 3, 'GUST', audio);
+    showBanner(state, 'AUTUMN GUST!', 'Leaves sweep hazards away', INK.clover, 2);
+    for (const item of state.props) {
       if (item.used || item.smashed || item.x < bird.x || item.x > bird.x + 640) continue;
-      item.x += 95;
-      if (DANGERS.has(item.kind) && item.kind !== 'oven' && item.kind !== 'steam') demolish(run, item, sound, 'GUST SMASH');
+      item.x += 96;
+      if (HAZARDS.has(item.kind) && item.kind !== 'oven' && item.kind !== 'steam') smashItem(state, item, audio, 'GUST SMASH');
     }
   } else if (name === 'halo') {
-    chainUp(run, 3, 'MOLASSES TIME');
-    announceBanner(run, 'MOLASSES TIME!', 'The world slows · 3.4x points', PALETTE.syrupPale, 2.2);
-    for (const item of run.props) {
-      if (item.x > bird.x - 80 && item.x < bird.x + 240 && TREATS.has(item.kind) && !item.used) {
+    chainUp(state, 3, 'MOLASSES TIME', audio);
+    showBanner(state, 'MOLASSES TIME!', 'The world slows · 3.4x points', INK.syrupLight, 2.2);
+    for (const item of state.props) {
+      if (!TREATS.has(item.kind) || item.used) continue;
+      if (item.x > bird.x - 80 && item.x < bird.x + 240) {
         item.x = bird.x;
         item.y = bird.y;
       }
@@ -412,365 +387,313 @@ function triggerPower(run, name, controls, sound) {
   }
 }
 
-function steer(run, controls, sound) {
-  const bird = run.bird;
+function steerBird(state, controls, delta, audio) {
+  const bird = state.bird;
   let axisX = 0;
   let axisY = 0;
   if (controls.held('left')) axisX -= 1;
   if (controls.held('right')) axisX += 1;
   if (controls.held('up')) axisY -= 1;
   if (controls.held('down')) axisY += 1;
-  if (axisX || axisY) teach(run, 'move');
-  bird.vx = settle(bird.vx, axisX * RULES.sideSpeed, 11, RULES.tick);
-  bird.vy = settle(bird.vy, axisY * RULES.climbSpeed, 11, RULES.tick);
-  bird.x = limit(bird.x + bird.vx * RULES.tick, RULES.leftEdge, RULES.rightEdge);
-  bird.baseY = limit(bird.baseY + bird.vy * RULES.tick, RULES.topEdge, RULES.bottomEdge);
-  bird.lean = settle(bird.lean, limit(bird.vx / 520, -1, 1), 8, RULES.tick);
-  bird.wing += RULES.tick * (5.5 + Math.abs(bird.vy) / 120);
-  bird.bob += RULES.tick * (3.6 + run.pace * 0.2);
-  bird.stride += RULES.tick * (4 + Math.abs(bird.vy) / 110 + run.pace * 0.18);
-  bird.squash = settle(bird.squash, 1 + Math.sin(bird.bob * 2) * 0.035, 9, RULES.tick);
+  if (axisX || axisY) teach(state, 'move');
+
+  bird.vx = approach(bird.vx, axisX * TUNE.strafe, 11, delta);
+  bird.vy = approach(bird.vy, axisY * TUNE.climb, 11, delta);
+  bird.x = clamp(bird.x + bird.vx * delta, TUNE.minX, TUNE.maxX);
+  bird.baseY = clamp(bird.baseY + bird.vy * delta, TUNE.minY, TUNE.maxY);
+  bird.lean = approach(bird.lean, clamp(bird.vx / 520, -1, 1), 8, delta);
+  bird.wing += delta * (5.5 + Math.abs(bird.vy) / 120);
+  bird.bob += delta * (3.7 + state.pace * 0.2);
+  bird.stride += delta * (4 + Math.abs(bird.vy) / 110 + state.pace * 0.18);
+  bird.squash = approach(bird.squash, 1 + Math.sin(bird.bob * 2) * 0.035 + bird.burst * 0.08, 9, delta);
 
   if (controls.take('hide') && bird.veilWait <= 0) {
     bird.hidden = true;
-    bird.veil = RULES.coverTime * (run.nearCover ? RULES.coverBonus : 1);
-    bird.veilWait = RULES.coverWait;
-    run.spotted = Math.max(0, run.spotted - 0.55);
-    run.fx.puff(bird.x, bird.y, run.nearCover ? PALETTE.straw : PALETTE.parchmentDim, 12);
-    sound?.cue('hide');
-    teach(run, 'hide');
+    bird.veil = TUNE.hideTime * (state.cover ? TUNE.hideBoost : 1);
+    bird.veilWait = TUNE.hideWait;
+    state.alert = Math.max(0, state.alert - 0.55);
+    state.fx.puff(bird.x, bird.y, state.cover ? INK.wheat : INK.faded, 12);
+    audio?.cue('hide');
+    teach(state, 'hide');
   }
 
-  if (controls.take('dash') && bird.dashWait <= 0) {
-    bird.burst = RULES.dashTime;
-    bird.dodge = RULES.dodgeTime;
+  if (controls.take('dash') && bird.burstWait <= 0) {
+    bird.burst = TUNE.dashTime;
+    bird.dodge = TUNE.dodgeTime;
     bird.mercy = Math.max(bird.mercy, 0.55);
-    bird.dashWait = RULES.dashWait;
+    bird.burstWait = TUNE.dashWait;
     bird.vx += 190;
-    run.fx.burst(18, bird.x, bird.y, 'spark', [PALETTE.parchment, PALETTE.honeyPale]);
-    run.tremor = Math.max(run.tremor, 0.65);
-    sound?.cue('dash');
-    teach(run, 'dash');
+    state.fx.spark(bird.x, bird.y, [INK.parchment, INK.butter], 19, 210);
+    state.shake = Math.max(state.shake, 0.65);
+    audio?.cue('dash');
+    teach(state, 'dash');
   }
 
-  if (controls.take('lure') && run.lureWait <= 0 && run.decoys.length < RULES.lureLimit) {
-    run.decoys.push({ x: bird.x - 20, y: bird.baseY, born: run.elapsed, life: RULES.lureTime, sway: run.dice.span(0, 6.28), used: false });
-    run.lureWait = RULES.lureWait;
-    run.fx.puff(bird.x, bird.y, PALETTE.parchmentDim, 9);
-    sound?.cue('lure');
-    teach(run, 'decoy');
-    run.coach.used.decoy = true;
+  if (controls.take('lure') && state.lureWait <= 0 && state.decoys.length < TUNE.lureCap) {
+    state.decoys.push({ x: bird.x - 20, y: bird.baseY, born: state.clock, life: TUNE.lureLife, sway: state.dice.angle(), used: false });
+    state.lureWait = TUNE.lureWait;
+    state.fx.puff(bird.x, bird.y, INK.faded, 10);
+    audio?.cue('lure');
+    teach(state, 'decoy');
   }
 
-  for (const name of Object.keys(POWER_TRIGGERS)) triggerPower(run, name, controls, sound);
+  for (const name of Object.keys(POWER_ACTIONS)) ignitePower(state, name, controls, audio);
 }
 
-function tickTimers(run, delta) {
-  run.elapsed += delta;
-  run.golden = Math.max(0, run.golden - delta);
-  run.lureWait = Math.max(0, run.lureWait - delta);
-  run.scorePulse = Math.max(0, run.scorePulse - delta * 2.6);
-  run.flare = Math.max(0, run.flare - delta * 2.4);
-  run.bruise = Math.max(0, run.bruise - delta * 2.6);
-  run.tremor = Math.max(0, run.tremor - delta * 3.1);
-  run.intro = Math.max(0, run.intro - delta);
-  run.coach.time = Math.max(0, run.coach.time - delta);
-  run.chain.pulse = Math.max(0, run.chain.pulse - delta * 1.8);
-  run.chili.active = Math.max(0, run.chili.active - delta);
-  run.chili.flare = Math.max(0, run.chili.flare - delta * 2);
-  const bird = run.bird;
+function tickState(state, delta) {
+  state.clock += delta;
+  state.golden = Math.max(0, state.golden - delta);
+  state.lureWait = Math.max(0, state.lureWait - delta);
+  state.alert = Math.max(0, state.alert - delta * (state.bird.hidden ? 0.45 : 0.22));
+  state.intro = Math.max(0, state.intro - delta);
+  state.flash = Math.max(0, state.flash - delta * 2.3);
+  state.bruise = Math.max(0, state.bruise - delta * 2.6);
+  state.shake = Math.max(0, state.shake - delta * 3.1);
+  state.chili.active = Math.max(0, state.chili.active - delta);
+  state.chili.flare = Math.max(0, state.chili.flare - delta * 2);
+  state.coach.time = Math.max(0, state.coach.time - delta);
+
+  const bird = state.bird;
   bird.veil = Math.max(0, bird.veil - delta);
   bird.veilWait = Math.max(0, bird.veilWait - delta);
   bird.burst = Math.max(0, bird.burst - delta);
   bird.dodge = Math.max(0, bird.dodge - delta);
-  bird.dashWait = Math.max(0, bird.dashWait - delta);
+  bird.burstWait = Math.max(0, bird.burstWait - delta);
   bird.mercy = Math.max(0, bird.mercy - delta);
   bird.shieldGlow = Math.max(0, bird.shieldGlow - delta);
   if (bird.veil <= 0) bird.hidden = false;
-  run.spotted = Math.max(0, run.spotted - delta * (bird.hidden ? 0.45 : 0.22));
-  if (run.chain.left > 0) {
-    run.chain.left = Math.max(0, run.chain.left - delta);
-    if (run.chain.left <= 0) chainDrop(run);
+
+  tickMeters(state.meters, delta);
+  tickScoring(state, delta);
+  for (let i = state.decoys.length - 1; i >= 0; i -= 1) {
+    if (state.clock - state.decoys[i].born > state.decoys[i].life) state.decoys.splice(i, 1);
   }
-  advancePowers(run.powers, delta);
-  for (let i = run.decoys.length - 1; i >= 0; i -= 1) {
-    if (run.elapsed - run.decoys[i].born > run.decoys[i].life) run.decoys.splice(i, 1);
+  if (state.banner) {
+    state.banner.age += delta;
+    state.banner.left -= delta;
+    if (state.banner.left <= 0) state.banner = null;
   }
-  for (let i = run.pops.length - 1; i >= 0; i -= 1) {
-    run.pops[i].life -= delta;
-    if (run.pops[i].life <= 0) run.pops.splice(i, 1);
-  }
-  if (run.banner) {
-    run.banner.age += delta;
-    run.banner.left -= delta;
-    if (run.banner.left <= 0) run.banner = null;
-  }
-  run.fx.advance(delta);
+  state.fx.advance(delta);
 }
 
-function chase(run, delta, sound) {
-  const farmer = run.farmer;
-  const bird = run.bird;
-  const slow = isRunning(run.powers, 'halo') ? 0.38 : 1;
-  const flow = delta * slow;
-  farmer.stun = Math.max(0, farmer.stun - delta);
-  farmer.confuse = Math.max(0, farmer.confuse - delta);
-  farmer.wait = Math.max(0, farmer.wait - flow);
-  farmer.pounce = Math.max(0, farmer.pounce - flow * 1.6);
-  farmer.net = Math.max(0, farmer.net - flow * 1.8);
-  let target = bird.x - 250;
-  let speed = RULES.walkPace;
-  if (farmer.stun > 0) {
-    farmer.mood = 'stunned';
-    speed = 0;
-    target = farmer.x;
-  } else if (farmer.confuse > 0) {
-    farmer.mood = 'confused';
-    target = bird.x + Math.sin(run.elapsed * 4) * 190;
-    speed = RULES.walkPace * 0.55;
-  } else if (run.decoys.length > 0) {
-    const lure = run.decoys[run.decoys.length - 1];
-    farmer.mood = 'search';
-    target = lure.x - 30;
-    speed = RULES.huntPace * 0.86;
-    if (Math.abs(farmer.x - lure.x) < 46) lure.used = true;
-  } else if (run.spotted > 0.18 || Math.abs(farmer.x - bird.x) < 420) {
-    farmer.mood = 'chase';
-    target = bird.x - 64;
-    speed = RULES.huntPace + run.progress * RULES.huntRamp;
-  } else {
-    farmer.mood = 'patrol';
-    target = bird.x - 260;
+function updateChapter(state, audio) {
+  const chapter = actNumber(state.distance);
+  if (chapter > state.actIndex) {
+    state.actIndex = chapter;
+    state.act = actFor(state.distance);
+    showBanner(state, state.act.name, state.act.hint, INK.butter, 2.6);
+    state.flash = Math.max(state.flash, 0.25);
+    state.shake = Math.max(state.shake, 0.8);
+    state.fx.spark(state.bird.x, state.bird.y, [INK.leaf, INK.wheat, INK.butter], 26, 180);
+    audio?.cue('stage');
   }
-  const step = limit(target - farmer.x, -speed * flow, speed * flow);
-  farmer.x += step;
-  farmer.y = settle(farmer.y, bird.baseY + 22, 5, flow);
-  farmer.goalY = bird.baseY;
-  farmer.lean = settle(farmer.lean, limit(step / (flow * 260 || 1), -1, 1), 6, flow);
-  const gap = bird.x - farmer.x;
-  if (!bird.hidden && gap > -40 && gap < RULES.eyesight && Math.abs(farmer.y - bird.baseY) < 160) {
-    run.spotted = Math.min(2.2, run.spotted + flow * (gap < 260 ? 1.5 : 0.7));
-  }
-  if (bird.hidden && gap > -100 && gap < 230) {
-    run.sneakTimer = (run.sneakTimer || 0) + flow;
-    if (run.sneakTimer >= 0.85) {
-      run.sneakTimer -= 0.85;
-      run.sneaks += 1;
-      award(run, 390, 'SNEAK +', PALETTE.olive, bird.x, bird.y - 46);
-      chainUp(run, 1, 'SNEAK');
-      chargeAll(run, 'sneak', 9);
-      run.coach.used.sneak = true;
-      sound?.cue('corn');
-    }
-  } else if (gap >= -100 && gap < 230 && !bird.hidden) {
-    run.sneakTimer = 0;
-  }
-  if (farmer.wait <= 0 && farmer.mood === 'chase' && gap > 40 && gap < 170) {
-    farmer.wait = RULES.pounceWait;
-    farmer.pounce = 0.55;
-    farmer.net = 1;
-    run.tremor = Math.max(run.tremor, 0.5);
-    sound?.cue('dash');
-  }
-  if (farmer.pounce > 0.3) farmer.x += RULES.pounce * flow * 0.5;
-  const safe = isRunning(run.powers, 'rally') || isRunning(run.powers, 'halo') || bird.hidden;
-  if (farmer.stun <= 0 && !safe && Math.abs(farmer.x - bird.x) < RULES.grabRange && Math.abs(farmer.y - bird.y) < 58) {
-    hurt(run, sound, 'the farmer');
+  if (!state.warned && state.distance > TUNE.kitchenWarning && state.actIndex < 2) {
+    state.warned = true;
+    showBanner(state, 'KITCHEN AHEAD!', 'Ovens and carving knives coming up', INK.flame, 2.4);
   }
 }
 
-function moveProps(run, delta, sound) {
-  const bird = run.bird;
-  const worldDelta = delta * (isRunning(run.powers, 'halo') ? 0.32 : 1);
-  const safe = isRunning(run.powers, 'rally') || isRunning(run.powers, 'glide') || bird.mercy > 0 || bird.burst > 0;
-  for (let i = run.props.length - 1; i >= 0; i -= 1) {
-    const item = run.props[i];
-    item.x -= (run.pace + item.vx) * worldDelta;
-    if (isRunning(run.powers, 'gust') && item.x > bird.x && item.x < bird.x + 600) item.x += RULES.gustShove * worldDelta;
-    if (isRunning(run.powers, 'halo') && TREATS.has(item.kind) && Math.abs(item.x - bird.x) < 300 && Math.abs(item.y - bird.y) < 220) {
-      item.x = settle(item.x, bird.x, 3.4, worldDelta);
-      item.y = settle(item.y, bird.y, 3.4, worldDelta);
-    } else if (isRunning(run.powers, 'spin') && TREATS.has(item.kind) && Math.abs(item.x - bird.x) < 240 && Math.abs(item.y - bird.y) < 200) {
-      item.x = settle(item.x, bird.x, 3, worldDelta);
-      item.y = settle(item.y, bird.y, 3, worldDelta);
+function moveItems(state, delta, audio) {
+  const bird = state.bird;
+  const flow = delta * (running(state.meters, 'halo') ? 0.32 : 1);
+  const safe = farmerSafe(state) || running(state.meters, 'glide') || running(state.meters, 'cascade') || bird.mercy > 0 || bird.burst > 0 || state.cascade.active > 0;
+
+  for (let i = state.props.length - 1; i >= 0; i -= 1) {
+    const item = state.props[i];
+    item.x -= (state.pace + item.vx) * flow;
+    if (running(state.meters, 'gust') && item.x > bird.x && item.x < bird.x + 600) item.x += 205 * flow;
+
+    const magnetHalo = running(state.meters, 'halo') && TREATS.has(item.kind) && Math.abs(item.x - bird.x) < 300 && Math.abs(item.y - bird.y) < 220;
+    const magnetSpin = running(state.meters, 'spin') && TREATS.has(item.kind) && Math.abs(item.x - bird.x) < 240 && Math.abs(item.y - bird.y) < 200;
+    if (magnetHalo || magnetSpin) {
+      item.x = approach(item.x, bird.x, magnetHalo ? 3.4 : 3, flow);
+      item.y = approach(item.y, bird.y, magnetHalo ? 3.4 : 3, flow);
     }
+
     if (item.x < -80) {
-      run.props.splice(i, 1);
+      state.props.splice(i, 1);
       continue;
     }
-    if (item.smashed || item.used) continue;
+    if (item.used || item.smashed) continue;
+
     const dx = item.x - bird.x;
     if (dx < -90 || dx > 520) continue;
     const band = item.kind === 'oven' || item.kind === 'steam' ? 92 : 56;
     const dy = Math.abs(item.y - (bird.y + bird.lift));
-    if (DANGERS.has(item.kind)) {
-      if (isRunning(run.powers, 'halo') && dx > -30 && dx < 100 && dy < band + 20) {
-        demolish(run, item, sound, 'SYRUP SMASH');
+
+    if (HAZARDS.has(item.kind)) {
+      if (running(state.meters, 'halo') && dx > -30 && dx < 100 && dy < band + 20) {
+        smashItem(state, item, audio, 'SYRUP SMASH');
         continue;
       }
-      const fanReach = isRunning(run.powers, 'fan') && dx > -40 && dx < 268 && dy < 150;
-      const volleyReach = isRunning(run.powers, 'volley') && dx > 0 && dx < 560 && dy < 196;
-      const feastReach = isRunning(run.powers, 'feast') && dx > -40 && dx < 310 && dy < 190;
-      const cackleReach = isRunning(run.powers, 'cackle') && dx > 0 && dx < 540 && dy < 200;
-      if (fanReach || volleyReach || feastReach || cackleReach || run.chili.active > 0) {
-        demolish(run, item, sound, cackleReach ? 'CACKLE +' : volleyReach ? 'BERRY +' : 'SMASH +');
+      const fanHit = running(state.meters, 'fan') && dx > -40 && dx < 268 && dy < 150;
+      const volleyHit = running(state.meters, 'volley') && dx > 0 && dx < 560 && dy < 196;
+      const feastHit = running(state.meters, 'feast') && dx > -40 && dx < 310 && dy < 190;
+      const cackleHit = running(state.meters, 'cackle') && dx > 0 && dx < 540 && dy < 200;
+      if (fanHit || volleyHit || feastHit || cackleHit || state.chili.active > 0) {
+        smashItem(state, item, audio, cackleHit ? 'CACKLE +' : volleyHit ? 'BERRY +' : 'SMASH +');
         continue;
       }
-      if (dx > 36 && dx < 110 && dy > band && dy < band + 52) justMissed(run, item, sound);
+      if (dx > 36 && dx < 110 && dy > band && dy < band + 52) closeCall(state, item, audio);
       if (Math.abs(dx) < 50 && dy < band && !safe && bird.mercy <= 0) {
         item.used = true;
-        hurt(run, sound, item.kind);
+        hurtBird(state, audio, item.kind);
       }
     } else if (TREATS.has(item.kind)) {
-      if (Math.abs(dx) < RULES.pickupRange && dy < RULES.pickupRange) collect(run, item, sound);
-    } else if (SHELTER.has(item.kind)) {
-      if (Math.abs(dx) < 90 && Math.abs(item.y - bird.baseY) < 96) run.nearCover = true;
+      if (Math.abs(dx) < TUNE.grabRange && dy < TUNE.grabRange) collectItem(state, item, audio);
+    } else if (COVER.has(item.kind)) {
+      if (Math.abs(dx) < 90 && Math.abs(item.y - bird.baseY) < 96) state.cover = true;
     }
   }
 }
 
-function updateCoach(run) {
-  if (run.coach.gone || run.intro > 0) return;
-  const next = COACH.find((step) => !run.coach.used[step.key]);
+function updateCoach(state) {
+  if (state.coach.done || state.intro > 0) return;
+  const next = LESSONS.find((lesson) => !state.coach.seen[lesson.key]);
   if (!next) {
-    run.coach.gone = true;
-    run.coach.hint = 'Run free — chain close calls for more points';
+    state.coach.done = true;
+    state.coach.hint = 'Run free — chain pickups to spark a Harvest Cascade';
     return;
   }
-  run.coach.hint = next.text;
-  run.coach.index = COACH.indexOf(next);
+  state.coach.hint = next.text;
+  state.coach.index = LESSONS.indexOf(next);
 }
 
-function updateAct(run, sound) {
-  const next = actIndexAt(run.distance);
-  if (next > run.actIndex) {
-    run.actIndex = next;
-    run.act = actAt(run.distance);
-    announceBanner(run, run.act.title, run.act.blurb, PALETTE.honeyPale, 2.6);
-    run.flare = Math.max(run.flare, 0.28);
-    run.tremor = Math.max(run.tremor, 0.8);
-    run.fx.burst(24, run.bird.x, run.bird.y, 'leaf', [PALETTE.foliage, PALETTE.straw, PALETTE.honey]);
-    sound?.cue('stage');
-  }
-  if (!run.warned && run.distance > RULES.kitchenHint && run.actIndex < 2) {
-    run.warned = true;
-    announceBanner(run, 'KITCHEN AHEAD!', 'Ovens and carving knives coming up', PALETTE.ember, 2.4);
-  }
-}
-
-function bankRecord(run) {
-  run.best = Math.max(run.best, Math.round(run.score));
+function bankBest(state) {
+  state.best = Math.max(state.best, Math.round(state.score));
   try {
-    globalThis.localStorage?.setItem(RECORD_KEY, String(run.best));
+    globalThis.localStorage?.setItem(RECORD_KEY, String(state.best));
   } catch {
     return;
   }
 }
 
-export function finishRun(run, result, sound) {
-  if (run.mode !== 'play') return;
-  run.outcome = result;
+export function finishRun(state, result, audio) {
+  if (state.mode !== 'play') return;
+  state.outcome = result;
   if (result === 'escaped') {
-    let bonus = run.lives * 640 + run.chain.peak * 170;
-    for (const name of Object.keys(run.powers)) {
-      const meter = run.powers[name];
-      bonus += meter.uses * (250 + Math.round(meter.items * 75));
+    let bonus = state.lives * 760 + state.chain.peak * 210 + state.cascade.uses * 1400;
+    for (const name of Object.keys(state.meters)) {
+      const meter = state.meters[name];
+      bonus += meter.uses * (300 + Math.round(meter.combo * 85));
     }
-    bonus += run.chili.uses * 280 + run.smashes * 95 + run.sneaks * 45;
-    award(run, bonus, 'ESCAPE BONUS +', PALETTE.honeyPale, run.bird.x, run.bird.y - 80);
-    announceBanner(run, 'YOU ESCAPED!', 'Thanksgiving is cancelled', PALETTE.clover, 4);
-    sound?.cue('win');
+    bonus += state.chili.uses * 340 + state.smashes * 120 + state.sneaks * 60;
+    award(state, bonus, 'ESCAPE BONUS +', INK.syrupLight, state.bird.x, state.bird.y - 80, state.meters);
+    showBanner(state, 'YOU ESCAPED!', 'Thanksgiving is cancelled', INK.clover, 4);
+    audio?.cue('win');
   } else {
-    announceBanner(run, 'CAUGHT!', 'The farmer wins this one', PALETTE.alarm, 4);
-    sound?.cue('lose');
+    showBanner(state, 'CAUGHT!', 'The farmer wins this one', INK.alarm, 4);
+    audio?.cue('lose');
   }
-  bankRecord(run);
-  run.mode = 'end';
+  bankBest(state);
+  state.mode = 'end';
 }
 
-export function updateWorld(run, controls, delta, sound) {
-  if (run.mode !== 'play') {
-    run.fx.advance(delta);
+export function updateWorld(state, controls, delta, audio) {
+  if (state.mode !== 'play') {
+    state.fx.advance(delta);
     return;
   }
-  if (run.still > 0) {
-    run.still = Math.max(0, run.still - delta);
-    run.fx.advance(delta);
+  if (state.freeze > 0) {
+    state.freeze = Math.max(0, state.freeze - delta);
+    state.fx.advance(delta);
     return;
   }
-  steer(run, controls, sound);
-  tickTimers(run, delta);
-  updateAct(run, sound);
-  const ramp = limit(run.distance / RULES.goal, 0, 1);
-  run.pace = Math.min(RULES.paceTop, RULES.pace + RULES.paceGain * ramp);
-  run.distance += run.pace * delta;
-  run.progress = limit(run.distance / RULES.goal, 0, 1);
-  run.score += run.pace * delta * RULES.metresScore * scoreFactor(run);
-  const bird = run.bird;
-  if (isRunning(run.powers, 'soar')) {
-    const portion = run.powers.soar.active / run.powers.soar.span;
-    bird.lift = Math.sin(Math.PI * portion) * 104;
+
+  steerBird(state, controls, delta, audio);
+  tickState(state, delta);
+  updateChapter(state, audio);
+
+  state.pace = Math.min(TUNE.topPace, TUNE.beginPace + TUNE.extraPace * ramp(state.distance, 0, STAGE.goal));
+  state.distance += state.pace * delta;
+  state.progress = clamp(state.distance / STAGE.goal, 0, 1);
+  state.score += state.pace * delta * TUNE.metresPoint * scoringFactor(state, state.meters);
+
+  const bird = state.bird;
+  if (running(state.meters, 'soar')) {
+    const share = state.meters.soar.active / state.meters.soar.span;
+    bird.lift = Math.sin(Math.PI * share) * 104;
   } else {
-    bird.lift = settle(bird.lift, 0, 8, delta);
+    bird.lift = approach(bird.lift, 0, 8, delta);
   }
-  bird.y = settle(bird.y, bird.baseY - bird.lift - Math.sin(bird.bob) * 4, 14, delta);
-  if (isRunning(run.powers, 'halo') && Math.random() < 0.35) {
-    run.fx.trace(bird.x - 20, bird.y, PALETTE.syrupPale, 12);
+  bird.y = approach(bird.y, bird.baseY - bird.lift - Math.sin(bird.bob) * 4, 14, delta);
+  if (running(state.meters, 'halo') && state.dice.chance(0.35)) state.fx.trail(bird.x - 20, bird.y, INK.syrupLight, 2);
+
+  state.cover = false;
+  state.spawnTimer -= delta;
+  if (state.spawnTimer <= 0) spawnProp(state);
+
+  const farmerEvent = updateFarmer(state, delta, audio);
+  if (farmerEvent === 'sneak') {
+    award(state, 460, 'SNEAK +', INK.moss, bird.x, bird.y - 46, state.meters);
+    chainUp(state, 1, 'SNEAK', audio);
+    feedEverything(state, 'sneak', 1);
+    audio?.cue('corn');
+    teach(state, 'sneak');
   }
-  run.nearCover = false;
-  run.spawn -= delta;
-  if (run.spawn <= 0) spawnProp(run);
-  chase(run, delta, sound);
-  moveProps(run, delta, sound);
-  updateCoach(run);
-  if (run.distance >= RULES.goal && run.mode === 'play') finishRun(run, 'escaped', sound);
+  moveItems(state, delta, audio);
+
+  const farmer = state.farmer;
+  const safe = farmerSafe(state) || state.cascade.active > 0;
+  if (farmer.stun <= 0 && !safe && Math.abs(farmer.x - bird.x) < TUNE.grab && Math.abs(farmer.y - bird.y) < 58) {
+    hurtBird(state, audio, 'the farmer');
+  }
+
+  updateCoach(state);
+  if (state.distance >= STAGE.goal && state.mode === 'play') finishRun(state, 'escaped', audio);
 }
 
-function hazardKinds(run) {
-  const kinds = {};
-  for (const item of run.props) kinds[item.kind] = (kinds[item.kind] || 0) + 1;
-  return kinds;
+function kindsPresent(state) {
+  const listing = {};
+  for (const item of state.props) listing[item.kind] = (listing[item.kind] || 0) + 1;
+  return listing;
 }
 
-export function worldReport(run) {
+export function worldReport(state) {
   return {
-    screen: run.mode === 'pause' ? 'paused' : run.mode,
-    distance: Math.floor(run.distance),
-    score: Math.floor(run.score),
-    lives: run.lives,
-    stage: run.act.id,
-    spotted: Number(run.spotted.toFixed(2)),
-    nearCover: Boolean(run.nearCover),
+    screen: state.mode === 'pause' ? 'paused' : state.mode,
+    distance: Math.floor(state.distance),
+    score: Math.floor(state.score),
+    lives: state.lives,
+    stage: state.act.id,
+    spotted: Number(state.alert.toFixed(2)),
+    nearCover: Boolean(state.cover),
     farmer: {
-      x: Math.round(run.farmer.x),
-      y: Math.round(run.farmer.y),
-      state: run.farmer.mood,
-      lunge: Number(run.farmer.pounce.toFixed(2))
+      x: Math.round(state.farmer.x),
+      y: Math.round(state.farmer.y),
+      state: state.farmer.mood,
+      lunge: Number(state.farmer.lunge.toFixed(2))
     },
     turkey: {
-      x: Math.round(run.bird.x),
-      y: Math.round(run.bird.y),
-      groundY: Math.round(run.bird.baseY),
-      hidden: run.bird.hidden,
-      dash: Number(run.bird.burst.toFixed(2)),
-      invulnerable: Number(run.bird.mercy.toFixed(2))
+      x: Math.round(state.bird.x),
+      y: Math.round(state.bird.y),
+      groundY: Math.round(state.bird.baseY),
+      hidden: state.bird.hidden,
+      dash: Number(state.bird.burst.toFixed(2)),
+      invulnerable: Number(state.bird.mercy.toFixed(2))
     },
     chain: {
-      count: run.chain.count,
-      peak: run.chain.peak,
-      multiplier: Number(run.chain.mult.toFixed(2)),
-      timer: Number(run.chain.left.toFixed(2))
+      count: state.chain.count,
+      peak: state.chain.peak,
+      multiplier: Number(state.chain.mult.toFixed(2)),
+      timer: Number(state.chain.left.toFixed(2))
     },
-    decoys: run.decoys.length,
-    shield: run.bird.shield,
-    golden: Number(run.golden.toFixed(2)),
-    sneaks: run.sneaks,
-    chili: { active: Number(run.chili.active.toFixed(2)), uses: run.chili.uses },
-    rush: { active: Number(run.chili.active.toFixed(2)), uses: run.chili.uses },
-    smashes: run.smashes,
-    particles: run.fx.flecks.length + run.fx.wisps.length,
-    hazards: { kinds: hazardKinds(run) },
-    hazardProps: run.props.map((item) => ({
+    cascade: {
+      spark: state.cascade.spark,
+      active: Number(state.cascade.active.toFixed(2)),
+      uses: state.cascade.uses,
+      share: Number(cascadeShare(state).toFixed(2))
+    },
+    decoys: state.decoys.length,
+    shield: state.bird.shield,
+    golden: Number(state.golden.toFixed(2)),
+    sneaks: state.sneaks,
+    chili: { active: Number(state.chili.active.toFixed(2)), uses: state.chili.uses },
+    rush: { active: Number(state.chili.active.toFixed(2)), uses: state.chili.uses },
+    smashes: state.smashes,
+    particles: state.fx.flecks.length + state.fx.wisps.length + state.fx.rings.length,
+    hazards: { kinds: kindsPresent(state) },
+    hazardProps: state.props.map((item) => ({
       x: Math.round(item.x),
       y: Math.round(item.y),
       kind: item.kind,
@@ -779,33 +702,33 @@ export function worldReport(run) {
       used: Boolean(item.used)
     })),
     cooldowns: {
-      hide: Number(run.bird.veilWait.toFixed(2)),
-      dash: Number(run.bird.dashWait.toFixed(2)),
-      decoy: Number(run.lureWait.toFixed(2)),
-      gust: Number(run.powers.gust.wait.toFixed(2)),
-      halo: Number(run.powers.halo.wait.toFixed(2)),
-      fan: Number(run.powers.fan.wait.toFixed(2)),
-      volley: Number(run.powers.volley.wait.toFixed(2)),
-      feast: Number(run.powers.feast.wait.toFixed(2)),
-      rally: Number(run.powers.rally.wait.toFixed(2))
+      hide: Number(state.bird.veilWait.toFixed(2)),
+      dash: Number(state.bird.burstWait.toFixed(2)),
+      decoy: Number(state.lureWait.toFixed(2)),
+      gust: Number(state.meters.gust.wait.toFixed(2)),
+      halo: Number(state.meters.halo.wait.toFixed(2)),
+      fan: Number(state.meters.fan.wait.toFixed(2)),
+      volley: Number(state.meters.volley.wait.toFixed(2)),
+      feast: Number(state.meters.feast.wait.toFixed(2)),
+      rally: Number(state.meters.rally.wait.toFixed(2))
     },
-    tutorial: { ...run.coach.used }
+    tutorial: { ...state.coach.seen }
   };
 }
 
-export function debugSnapshot(run, input) {
+export function debugReport(state, input) {
+  const meters = describeMeters(state.meters);
   return {
-    ...worldReport(run),
-    ...reportPowers(run.powers),
+    ...worldReport(state),
+    ...meters,
     input,
-    decoy: run.decoys.length,
-    decoyCooldown: Number(run.lureWait.toFixed(2)),
-    husk: reportPowers(run.powers).spin,
-    gust: reportPowers(run.powers).gust,
-    wind: reportPowers(run.powers).gust,
+    decoy: state.decoys.length,
+    decoyCooldown: Number(state.lureWait.toFixed(2)),
+    husk: meters.spin,
+    wind: meters.gust,
     windLabel: 'AUTUMN GUST',
     autumn: 'molasses time'
   };
 }
 
-export { stagePower };
+export { fillMeter, stageMeter };

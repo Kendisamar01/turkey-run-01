@@ -5,25 +5,26 @@ import { fileURLToPath } from 'node:url';
 
 const root = resolve(fileURLToPath(new URL('./game', import.meta.url)));
 const args = process.argv.slice(2);
-const portIndex = args.indexOf('--port');
-const candidate = portIndex >= 0 ? Number(args[portIndex + 1]) : 8080;
-const port = Number.isInteger(candidate) && candidate > 0 && candidate < 65536 ? candidate : 8080;
+const flag = args.indexOf('--port');
+const requested = flag >= 0 ? Number(args[flag + 1]) : 8080;
+const port = Number.isInteger(requested) && requested > 0 && requested < 65536 ? requested : 8080;
 
-const types = {
-  '.html': 'text/html; charset=utf-8',
+const mediaTypes = {
   '.css': 'text/css; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8',
-  '.mjs': 'text/javascript; charset=utf-8',
-  '.json': 'application/json; charset=utf-8',
-  '.svg': 'image/svg+xml',
-  '.png': 'image/png',
-  '.jpg': 'image/jpeg',
+  '.html': 'text/html; charset=utf-8',
+  '.jpe': 'image/jpeg',
   '.jpeg': 'image/jpeg',
-  '.webp': 'image/webp',
-  '.wav': 'audio/wav'
+  '.jpg': 'image/jpeg',
+  '.js': 'text/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.png': 'image/png',
+  '.svg': 'image/svg+xml',
+  '.wav': 'audio/wav',
+  '.webp': 'image/webp'
 };
 
-function routeFile(url) {
+function resolveRequest(url) {
   let pathname;
   try {
     pathname = decodeURIComponent(new URL(url || '/', 'http://localhost').pathname);
@@ -37,8 +38,12 @@ function routeFile(url) {
   return file;
 }
 
-function respond(request, response) {
-  const file = routeFile(request.url);
+function serve(request, response) {
+  if (request.method !== 'GET' && request.method !== 'HEAD') {
+    response.writeHead(405).end('method not allowed');
+    return;
+  }
+  const file = resolveRequest(request.url);
   if (!file) {
     response.writeHead(400).end('bad request');
     return;
@@ -53,7 +58,7 @@ function respond(request, response) {
     return;
   }
   response.writeHead(200, {
-    'content-type': types[extname(file).toLowerCase()] || 'application/octet-stream',
+    'content-type': mediaTypes[extname(file).toLowerCase()] || 'application/octet-stream',
     'content-length': size,
     'cache-control': 'no-store, max-age=0',
     'x-content-type-options': 'nosniff'
@@ -65,6 +70,6 @@ function respond(request, response) {
   createReadStream(file).pipe(response);
 }
 
-createServer(respond).listen(port, '127.0.0.1', () => {
+createServer(serve).listen(port, '127.0.0.1', () => {
   console.log(`the-great-gobble-getaway is serving on port ${port}`);
 });

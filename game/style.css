@@ -1,10 +1,10 @@
 :root {
   color-scheme: dark;
-  --ink: #160e14;
-  --plum: #3a2238;
-  --cream: #fff4d8;
-  --gold: #f7c15d;
-  --ember: #ff9d55;
+  --ink: #170e13;
+  --plum: #43283c;
+  --cream: #fff3d7;
+  --gold: #ffd06e;
+  --ember: #ff9247;
 }
 
 * {
@@ -28,8 +28,8 @@ body::after {
   position: fixed;
   inset: 0;
   pointer-events: none;
-  background: radial-gradient(circle at 16% 18%, rgba(247,193,93,.09), transparent 32%),
-    radial-gradient(circle at 86% 82%, rgba(255,157,85,.08), transparent 34%);
+  background: radial-gradient(circle at 16% 18%, rgba(255,208,110,.09), transparent 32%),
+    radial-gradient(circle at 86% 82%, rgba(255,146,71,.08), transparent 34%);
 }
 
 #stage {

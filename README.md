@@ -24,15 +24,16 @@ Open `game/index.html` in a browser, or serve it with `node serve.ts --port 8080
 - Harvest Feast: Y or I. Gathers pickups in a wide arc for 2.6x points.
 - Gobble Rally: U or O. 5.4-second convoy passage with 2.8x points.
 - Autumn Gust: B. Blows hazards away while leaves sweep the lane.
-- **Molasses Time: H. New core mechanic.** The world slows to 32% speed while the turkey stays fast. Clocks and amber vignette fill the screen, pickups magnetise, hazards smash on sight, and every point is multiplied by 3.4x.
+- **Molasses Time: H. New core mechanic.** The world slows to 32% speed while the turkey stays fast. Clocks and an amber vignette fill the screen, pickups magnetise, hazards smash on sight, and every point is multiplied by 3.4x.
+- **Harvest Cascade: new scoring mechanic.** Ten chained harvest actions in five seconds ignites a syrup shockwave that grants 2.2x points and pops nearby hazards into bonus score. Cascades can chain repeatedly and feed the end-of-run bonus.
 - Golden corn doubles score; a pumpkin shield absorbs one hit.
 - Pause: P or Escape. Sound: M. Restart: R.
 
-The first seconds teach movement, hide, dash, decoy, gust and molasses time, then introduce each meter. A kitchen warning banner appears before the oven zone. The HUD shows score, best, distance, lives, chain, all eleven meters, slow-motion feedback and dedicated portrait buttons. Animated bunting, lanterns, drifting leaves, convoy ghosts, fireflies, feather badges, oven steam and clock rings give the title and kitchen a coherent autumn look.
+The first seconds teach movement, hide, dash, decoy, gust and molasses time, then introduce each meter. A kitchen warning banner appears before the oven zone. The HUD shows score, best, distance, lives, chain, cascade charge, all eleven meters, slow-motion feedback and dedicated portrait buttons. Animated bunting, lanterns, drifting leaves, convoy ghosts, feather badges, oven steam and clock rings give the title and kitchen a coherent autumn look.
 
 ## Structure
 
-Plain ES modules under `game/src/`: tuning, seeded randomness, motion curves, input, synthesized audio, particles, powers, world state, deterministic screenshot staging and a renderer split into draw primitives, scenery, actors, props and HUD. Every power meter lives in one authored powers module with stackable score multipliers. All art is canvas geometry and all sound is generated with Web Audio.
+Plain ES modules under `game/src/`: tuning, seeded randomness, motion curves, input, synthesized audio, particles, powers, scoring, farmer AI, world state, deterministic screenshot staging and a renderer split into draw primitives, scenery, actors, props and HUD. Every power meter lives in one authored powers module with stackable score multipliers. Cascades use a separate scoring module with deterministic timers. All art is canvas geometry and all sound is generated with Web Audio.
 
 ## Hand-in
 
@@ -42,7 +43,7 @@ mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
 `main.ts` checks the delivered files, copies `game/` and `screenshots/` into the output directory, and writes `dossier.json` with the kit's `buildDossier` library. The four 1280x800 JPEGs in `screenshots/` are staged by `shots.json`. With a local server on port 8123, `node tools/playtest.mjs` checks desktop and portrait controls, `node tools/capture.mjs` regenerates the renders, and `node tools/bench.mjs` runs accelerated playtests.
 
-Local playtest record: the prior documented best was `184033755`; the current dirty tree measured `125927663` before the rewrite. This build reached `891490624` over four accelerated runs, strictly higher, with no console, page, request or capture errors.
+Local playtest record: the prior documented best was `891490624`; this build reached `2315892231` over two accelerated runs (second trial `2282578019`), strictly higher, with no console, page, request or capture errors.
 
 ## License
 

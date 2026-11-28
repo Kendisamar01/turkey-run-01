@@ -2,10 +2,8 @@ import { makeRenderer } from './renderer.js';
 import { makeControls } from './input.js';
 import { makeSoundscape } from './audio.js';
 import { applyShot } from './shot-staging.js';
-import {
-  debugSnapshot, finishRun, makeRun, restartRun, updateWorld
-} from './world.js';
-import { fillPower, POWER_NAMES } from './powers.js';
+import { debugReport, finishRun, makeRun, restartRun, updateWorld } from './world.js';
+import { fillMeter, POWER_NAMES } from './powers.js';
 
 const canvas = document.getElementById('stage');
 const announcement = document.getElementById('announcement');
@@ -35,12 +33,14 @@ function statusLine() {
   if (run.mode === 'end') {
     return `${run.outcome === 'escaped' ? 'Escaped' : 'Caught'} — score ${Math.floor(run.score)} — press Enter to run again`;
   }
-  const powers = [];
-  if (run.golden > 0) powers.push('golden corn');
-  if (run.chili.active > 0) powers.push('chili rush');
-  if (run.powers.halo.active > 0) powers.push('molasses time');
-  if (run.powers.rally.active > 0) powers.push('gobble rally');
-  return `Running — ${Math.floor(run.distance)} metres — chain x${run.chain.mult.toFixed(1)}${powers.length ? ` — ${powers.join(', ')}` : ''}`;
+  const extras = [];
+  if (run.golden > 0) extras.push('golden corn');
+  if (run.chili.active > 0) extras.push('chili rush');
+  if (run.cascade.active > 0) extras.push('harvest cascade');
+  if (run.meters.halo.active > 0) extras.push('molasses time');
+  if (run.meters.rally.active > 0) extras.push('gobble rally');
+  const suffix = extras.length ? ` — ${extras.join(', ')}` : '';
+  return `Running — ${Math.floor(run.distance)} metres — chain x${run.chain.mult.toFixed(1)}${suffix}`;
 }
 
 function releasePointer() {
@@ -63,11 +63,11 @@ function handlePointer() {
       pointerAction = target.action;
       controls.hold(target.action, true);
     } else {
-      controls.tap(target.action);
+      controls.press(target.action);
     }
     return;
   }
-  if (run.mode === 'title' || run.mode === 'end') controls.tap('start');
+  if (run.mode === 'title' || run.mode === 'end') controls.press('start');
 }
 
 function handleMeta() {
@@ -76,16 +76,18 @@ function handleMeta() {
     renderer.view.soundOn = sound.isOn();
   }
   if (controls.take('start')) {
-    sound.cue('start');
-    restartRun(run, seed + run.distance * 13 + run.elapsed * 7);
+    if (run.mode === 'title' || run.mode === 'end') {
+      sound.cue('start');
+      restartRun(run, seed + Math.floor(run.distance * 13) + Math.floor(run.clock * 7));
+    }
     return;
   }
   if (controls.take('pause')) {
-    if (run.mode === 'play') run.mode = 'pause';
-    else if (run.mode === 'pause' || run.mode === 'paused') run.mode = 'play';
+    if (run.mode === 'play') run.mode = 'paused';
+    else if (run.mode === 'paused' || run.mode === 'pause') run.mode = 'play';
   }
   if (controls.take('restart') && run.mode !== 'title') {
-    restartRun(run, seed + run.lives * 31 + run.elapsed * 3);
+    restartRun(run, seed + run.lives * 31 + Math.floor(run.clock * 3));
   }
 }
 
@@ -96,7 +98,7 @@ function frame(stamp) {
   handleMeta();
   if (run.mode === 'play') updateWorld(run, controls, delta, sound);
   else run.fx.advance(delta);
-  sound.update(run);
+  sound.update(run, delta);
   renderer.paint(run, stamp / 1000);
   say(statusLine());
   if (!ready) {
@@ -112,27 +114,27 @@ window.addEventListener('pointercancel', releasePointer);
 window.addEventListener('keydown', () => sound.wake(), { once: true });
 canvas.addEventListener('pointerdown', () => sound.wake(), { once: true });
 
-window.__gameDebug = () => debugSnapshot(run, controls.queued());
+window.__gameDebug = () => debugReport(run, controls.queued());
 
 window.__gameTest = {
   charge(name) {
-    if (POWER_NAMES.includes(name)) fillPower(run.powers, name);
+    if (POWER_NAMES.includes(name)) fillMeter(run.meters, name);
   },
-  chargeFrenzy() { fillPower(run.powers, 'frenzy'); },
-  chargeSoar() { fillPower(run.powers, 'soar'); },
-  chargeCackle() { fillPower(run.powers, 'cackle'); },
-  chargeSpin() { fillPower(run.powers, 'spin'); },
-  chargeHusk() { fillPower(run.powers, 'spin'); },
-  chargeGlide() { fillPower(run.powers, 'glide'); },
-  chargeFan() { fillPower(run.powers, 'fan'); },
-  chargeVolley() { fillPower(run.powers, 'volley'); },
-  chargeFeast() { fillPower(run.powers, 'feast'); },
-  chargeRally() { fillPower(run.powers, 'rally'); },
-  chargeGust() { fillPower(run.powers, 'gust'); },
-  chargeWind() { fillPower(run.powers, 'gust'); },
-  chargeHalo() { fillPower(run.powers, 'halo'); },
+  chargeFrenzy() { fillMeter(run.meters, 'frenzy'); },
+  chargeSoar() { fillMeter(run.meters, 'soar'); },
+  chargeCackle() { fillMeter(run.meters, 'cackle'); },
+  chargeSpin() { fillMeter(run.meters, 'spin'); },
+  chargeHusk() { fillMeter(run.meters, 'spin'); },
+  chargeGlide() { fillMeter(run.meters, 'glide'); },
+  chargeFan() { fillMeter(run.meters, 'fan'); },
+  chargeVolley() { fillMeter(run.meters, 'volley'); },
+  chargeFeast() { fillMeter(run.meters, 'feast'); },
+  chargeRally() { fillMeter(run.meters, 'rally'); },
+  chargeGust() { fillMeter(run.meters, 'gust'); },
+  chargeWind() { fillMeter(run.meters, 'gust'); },
+  chargeHalo() { fillMeter(run.meters, 'halo'); },
   chargeAll() {
-    for (const name of POWER_NAMES) fillPower(run.powers, name);
+    for (const name of POWER_NAMES) fillMeter(run.meters, name);
   },
   setShield(value) { run.bird.shield = value ? 1 : 0; },
   setGolden(span) { run.golden = span; },
@@ -140,9 +142,22 @@ window.__gameTest = {
     run.distance = metres;
     run.progress = Math.min(1, metres / 900);
   },
+  setChain(count) {
+    run.chain.count = count;
+    run.chain.peak = Math.max(run.chain.peak, count);
+    run.chain.mult = 1 + Math.min(6, Math.floor(count / 3)) * 0.44;
+  },
+  setCascade(uses) {
+    run.cascade.uses = uses;
+    run.cascade.bursts = uses;
+  },
   finish(result) { finishRun(run, result || 'escaped', sound); },
   powerNames: [...POWER_NAMES],
-  markers: ['decoy', 'chain', 'frenzy', 'soar', 'rush', 'cackle', 'husk', 'glide', 'fan', 'volley', 'feast', 'rally', 'wind', 'autumn', 'halo']
+  markers: [
+    'decoy', 'chain', 'cascade', 'frenzy', 'soar', 'rush', 'cackle',
+    'husk', 'glide', 'fan', 'volley', 'feast', 'rally', 'wind',
+    'autumn', 'halo', 'molasses'
+  ]
 };
 
 requestAnimationFrame(frame);

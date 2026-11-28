@@ -1,4 +1,4 @@
-const KEYS = {
+const BINDINGS = {
   ArrowUp: 'up', KeyW: 'up',
   ArrowDown: 'down', KeyS: 'down',
   ArrowLeft: 'left', KeyA: 'left',
@@ -23,42 +23,42 @@ const KEYS = {
   Enter: 'start'
 };
 
-const STICKY = new Set(['up', 'down', 'left', 'right', 'hide']);
-const BLOCKED = new Set(['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
+const SCROLL_KEYS = new Set(['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
 
 export function makeControls(canvas, locate) {
-  const pressed = new Set();
+  const latched = new Set();
   const heldKeys = new Set();
   const pointer = { x: 0, y: 0, uiX: -1, uiY: -1, down: false, clicked: false };
-  let tapQueued = false;
+  let tapsWaiting = 0;
+  let fingerAction = null;
 
-  function tap(action) {
-    pressed.add(action);
+  function press(action) {
+    latched.add(action);
   }
 
   function hold(action, on) {
     if (on) {
       heldKeys.add(action);
-      pressed.add(action);
+      latched.add(action);
     } else {
       heldKeys.delete(action);
     }
   }
 
-  function keyDown(event) {
-    const action = KEYS[event.code];
+  function onKeyDown(event) {
+    const action = BINDINGS[event.code];
     if (!action) return;
-    if (BLOCKED.has(event.code)) event.preventDefault();
-    if (!event.repeat) tap(action);
+    if (SCROLL_KEYS.has(event.code)) event.preventDefault();
+    if (!event.repeat) press(action);
     heldKeys.add(action);
   }
 
-  function keyUp(event) {
-    const action = KEYS[event.code];
+  function onKeyUp(event) {
+    const action = BINDINGS[event.code];
     if (action) heldKeys.delete(action);
   }
 
-  function pointerDown(event) {
+  function onPointerDown(event) {
     const spot = locate(event);
     pointer.x = spot.x;
     pointer.y = spot.y;
@@ -66,7 +66,7 @@ export function makeControls(canvas, locate) {
     pointer.uiY = spot.uiY;
     pointer.down = true;
     pointer.clicked = true;
-    tapQueued = true;
+    tapsWaiting += 1;
     if (canvas.setPointerCapture && event.pointerId !== undefined) {
       try {
         canvas.setPointerCapture(event.pointerId);
@@ -77,7 +77,7 @@ export function makeControls(canvas, locate) {
     event.preventDefault();
   }
 
-  function pointerMove(event) {
+  function onPointerMove(event) {
     if (!pointer.down) return;
     const spot = locate(event);
     pointer.x = spot.x;
@@ -87,7 +87,7 @@ export function makeControls(canvas, locate) {
     event.preventDefault();
   }
 
-  function pointerUp(event) {
+  function onPointerUp(event) {
     pointer.down = false;
     if (event && event.pointerId !== undefined && canvas.releasePointerCapture) {
       try {
@@ -99,38 +99,43 @@ export function makeControls(canvas, locate) {
     if (event) event.preventDefault();
   }
 
-  window.addEventListener('keydown', keyDown, { passive: false });
-  window.addEventListener('keyup', keyUp);
-  canvas.addEventListener('pointerdown', pointerDown, { passive: false });
-  canvas.addEventListener('pointermove', pointerMove, { passive: false });
-  window.addEventListener('pointerup', pointerUp, { passive: false });
-  window.addEventListener('pointercancel', pointerUp, { passive: false });
+  window.addEventListener('keydown', onKeyDown, { passive: false });
+  window.addEventListener('keyup', onKeyUp);
+  canvas.addEventListener('pointerdown', onPointerDown, { passive: false });
+  canvas.addEventListener('pointermove', onPointerMove, { passive: false });
+  window.addEventListener('pointerup', onPointerUp, { passive: false });
+  window.addEventListener('pointercancel', onPointerUp, { passive: false });
   window.addEventListener('blur', () => heldKeys.clear());
 
   return {
     pointer,
-    sticky: STICKY,
-    tap,
+    press,
     hold,
-    take(action) {
-      if (!pressed.has(action)) return false;
-      pressed.delete(action);
-      return true;
+    setFinger(action) {
+      fingerAction = action;
     },
-    takeTap() {
-      if (!tapQueued) return false;
-      tapQueued = false;
-      return true;
+    finger() {
+      return fingerAction;
     },
     held(action) {
       return heldKeys.has(action);
     },
+    take(action) {
+      if (!latched.has(action)) return false;
+      latched.delete(action);
+      return true;
+    },
+    takeTap() {
+      if (tapsWaiting <= 0) return false;
+      tapsWaiting -= 1;
+      return true;
+    },
     queued() {
-      return [...pressed];
+      return [...latched];
     },
     flush() {
-      pressed.clear();
-      tapQueued = false;
+      latched.clear();
+      tapsWaiting = 0;
       pointer.clicked = false;
     }
   };
