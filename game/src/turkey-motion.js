@@ -1,0 +1,82 @@
+import { TUNING } from './config.js';
+
+export function createTurkey() {
+  return {
+    x: 225, y: 520, vx: 0, vy: 0,
+    hidden: false, hideTimer: 0, hideCooldown: 0,
+    dashTimer: 0, dashCooldown: 0,
+    invulnerable: 0, tilt: 0, stride: 0
+  };
+}
+
+export function resetTurkey(turkey) {
+  turkey.x = 225;
+  turkey.y = 520;
+  turkey.vx = 0;
+  turkey.vy = 0;
+  turkey.hidden = false;
+  turkey.hideTimer = 0;
+  turkey.hideCooldown = 0;
+  turkey.dashTimer = 0;
+  turkey.dashCooldown = 0;
+  turkey.invulnerable = 0;
+  turkey.tilt = 0;
+  turkey.stride = 0;
+}
+
+export function isBesideCover(world, turkey) {
+  return world.hazards.items.some((item) => item.type === 'cover' && Math.abs(item.x - turkey.x) < 95 && Math.abs(item.y - turkey.y) < 100);
+}
+
+export function updateTurkey(turkey, input, world, dt) {
+  const events = {};
+  turkey.invulnerable = Math.max(0, turkey.invulnerable - dt);
+  turkey.hideCooldown = Math.max(0, turkey.hideCooldown - dt);
+  turkey.dashCooldown = Math.max(0, turkey.dashCooldown - dt);
+  turkey.dashTimer = Math.max(0, turkey.dashTimer - dt);
+
+  if (turkey.hideTimer > 0) {
+    turkey.hideTimer -= dt;
+    if (turkey.hideTimer <= 0) {
+      turkey.hidden = false;
+      turkey.hideCooldown = TUNING.hideCooldown;
+    }
+  }
+
+  if (input.consume('hide') && turkey.hideCooldown <= 0 && !turkey.hidden) {
+    turkey.hidden = true;
+    turkey.hideTimer = isBesideCover(world, turkey) ? TUNING.hideDuration * 1.35 : TUNING.hideDuration;
+    events.hide = true;
+  }
+
+  if (input.consume('dash') && turkey.dashCooldown <= 0 && !turkey.hidden) {
+    turkey.dashTimer = TUNING.dashDuration;
+    turkey.dashCooldown = TUNING.dashCooldown;
+    events.dash = true;
+  }
+
+  let directionX = 0;
+  let directionY = 0;
+  if (input.isHeld('left')) directionX -= 1;
+  if (input.isHeld('right')) directionX += 1;
+  if (input.isHeld('up')) directionY -= 1;
+  if (input.isHeld('down')) directionY += 1;
+
+  if (directionX === 0 && directionY === 0 && input.pointer.down) {
+    if (input.pointer.x < turkey.x - 18) directionX = -1;
+    else if (input.pointer.x > turkey.x + 18) directionX = 1;
+    if (input.pointer.y < turkey.y - 18) directionY = -1;
+    else if (input.pointer.y > turkey.y + 18) directionY = 1;
+  }
+
+  const slow = turkey.hidden ? 0.32 : 1;
+  const boost = turkey.dashTimer > 0 ? 1.75 : 1;
+  const sprint = turkey.dashTimer > 0 ? TUNING.dashBoost : 0;
+  turkey.vx = directionX * TUNING.moveX * slow * boost + sprint;
+  turkey.vy = directionY * TUNING.moveY * slow * boost;
+  turkey.x = Math.max(TUNING.minX, Math.min(TUNING.maxX, turkey.x + turkey.vx * dt));
+  turkey.y = Math.max(TUNING.minY, Math.min(TUNING.maxY, turkey.y + turkey.vy * dt));
+  turkey.tilt += (turkey.vx / 620 - turkey.tilt) * Math.min(1, dt * 9);
+  turkey.stride += dt * (Math.abs(turkey.vx) + Math.abs(turkey.vy) > 30 ? 12 : 3);
+  return events;
+}

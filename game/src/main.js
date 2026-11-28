@@ -1,0 +1,133 @@
+import { TUNING, BEST_KEY } from './config.js';
+import { createWorld, resetWorld, updateWorld, setBanner } from './world.js';
+import { createRenderer } from './renderer.js';
+import { createInput } from './input.js';
+import { createAudio } from './audio.js';
+import { stageShot } from './shot-staging.js';
+
+const canvas = document.getElementById('game');
+const statusLine = document.getElementById('status');
+const params = new URLSearchParams(window.location.search);
+const baseSeed = Number(params.get('seed')) || 7;
+const renderer = createRenderer(canvas);
+const input = createInput(canvas, renderer.toLogical);
+const audio = createAudio();
+const world = createWorld(baseSeed);
+const staged = stageShot(world);
+
+let best = 0;
+try { best = Number(window.localStorage.getItem(BEST_KEY)) || 0; } catch { best = 0; }
+world.best = best;
+
+let runIndex = 0;
+let clock = 0;
+let accumulator = 0;
+let previousTime = performance.now();
+let announcedScreen = '';
+
+function announce(screen) {
+  const messages = {
+    title: 'Title screen. Press Enter or click to start the turkey escape.',
+    play: 'Running. Dodge the farmer, knives and ovens. Space hides, Shift dashes.',
+    paused: 'Paused. Press P or click to continue.',
+    end: world.outcome === 'escaped' ? 'Escaped. Press R to run again.' : 'Caught. Press R to run again.'
+  };
+  statusLine.textContent = messages[screen] || '';
+}
+
+function startRun() {
+  runIndex += 1;
+  resetWorld(world, baseSeed + runIndex * 7919);
+  world.best = best;
+  audio.unlock();
+  audio.play('button');
+  audio.startMusic();
+}
+
+function saveBest() {
+  const score = Math.floor(world.score);
+  if (score <= best) return;
+  best = score;
+  world.best = best;
+  try { window.localStorage.setItem(BEST_KEY, String(best)); } catch { best = best; }
+}
+
+function handleEvents(events) {
+  if (events.hide) audio.play('hide');
+  if (events.dash) audio.play('dash');
+  if (events.spot) audio.play('spot');
+  if (events.corner) audio.play('spot');
+  if (events.hit) audio.play('hit');
+  if (events.collect) audio.play('collect');
+  if (events.near) audio.play('near');
+  if (events.knifePass) audio.play('knife');
+  if (events.ovenPass) audio.play('oven');
+  if (events.stage) audio.play('stage');
+  if (events.escaped) {
+    saveBest();
+    audio.stopMusic();
+    audio.play('escape');
+  }
+  if (events.caught) {
+    saveBest();
+    audio.stopMusic();
+    audio.play('caught');
+  }
+}
+
+function handleMenus() {
+  if (input.consume('mute')) {
+    const enabled = audio.toggle();
+    setBanner(world, enabled ? 'SOUND ON' : 'SOUND OFF', '', enabled ? '#7d9365' : '#f3bd57', 1.2);
+    if (enabled) audio.startMusic();
+  }
+  const confirm = input.consume('confirm') || input.consumeClick();
+  if (world.screen === 'title') {
+    if (confirm) startRun();
+  } else if (world.screen === 'end') {
+    if (confirm || input.consume('restart')) startRun();
+  } else if (world.screen === 'paused') {
+    if (confirm) {
+      world.screen = 'play';
+      audio.play('button');
+    } else if (input.consume('restart')) {
+      startRun();
+    }
+  } else if (input.consume('pause')) {
+    world.screen = 'paused';
+    audio.play('button');
+  }
+}
+
+function frame(now) {
+  const delta = Math.min(0.1, (now - previousTime) / 1000);
+  previousTime = now;
+
+  if (!staged) {
+    clock += delta;
+    handleMenus();
+    if (world.screen === 'play') {
+      accumulator += delta;
+      let steps = 0;
+      while (accumulator >= TUNING.step && steps < 5 && world.screen === 'play') {
+        const events = updateWorld(world, input, TUNING.step);
+        handleEvents(events);
+        accumulator -= TUNING.step;
+        steps += 1;
+      }
+    } else {
+      accumulator = 0;
+    }
+  }
+
+  renderer.draw(world, staged ? 3.6 : clock, input, audio.isEnabled());
+  if (!window.__shotReady) window.__shotReady = true;
+  if (world.screen !== announcedScreen) {
+    announcedScreen = world.screen;
+    announce(world.screen);
+  }
+  input.endFrame();
+  window.requestAnimationFrame(frame);
+}
+
+window.requestAnimationFrame(frame);

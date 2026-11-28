@@ -1,0 +1,87 @@
+import { TUNING } from './config.js';
+
+export function createFarmer() {
+  return {
+    x: TUNING.farmerStartX, y: 505,
+    state: 'patrol', memory: 0, lastX: 0, lastY: 505,
+    alert: 0, lunge: 0, lungeCooldown: 7, stride: 0,
+    sight: 0, netSwipe: 0
+  };
+}
+
+export function resetFarmer(farmer) {
+  farmer.x = TUNING.farmerStartX;
+  farmer.y = 505;
+  farmer.state = 'patrol';
+  farmer.memory = 0;
+  farmer.lastX = 0;
+  farmer.lastY = 505;
+  farmer.alert = 0;
+  farmer.lunge = 0;
+  farmer.lungeCooldown = 7;
+  farmer.stride = 0;
+  farmer.sight = 0;
+  farmer.netSwipe = 0;
+}
+
+export function updateFarmer(farmer, turkey, world, dt) {
+  const events = {};
+  const differenceX = turkey.x - farmer.x;
+  const differenceY = turkey.y - farmer.y;
+  const distance = Math.hypot(differenceX, differenceY);
+  const seesTurkey = !turkey.hidden && differenceX > -60 && differenceX < TUNING.farmerSight && Math.abs(differenceY) < 265;
+
+  farmer.alert = Math.max(0, farmer.alert - dt);
+  farmer.lunge = Math.max(0, farmer.lunge - dt);
+  farmer.netSwipe = Math.max(0, farmer.netSwipe - dt);
+  farmer.lungeCooldown = Math.max(0, farmer.lungeCooldown - dt);
+
+  if (seesTurkey) {
+    if (farmer.state !== 'chase') events.spot = true;
+    farmer.state = 'chase';
+    farmer.memory = TUNING.farmerMemory;
+    farmer.lastX = turkey.x;
+    farmer.lastY = turkey.y;
+    farmer.alert = 0.9;
+    farmer.sight = Math.min(1, farmer.sight + dt * 2.4);
+  } else if (farmer.memory > 0) {
+    farmer.state = 'search';
+    farmer.memory -= dt;
+    farmer.sight = Math.max(0, farmer.sight - dt * 1.6);
+  } else {
+    farmer.state = 'patrol';
+    farmer.sight = Math.max(0, farmer.sight - dt * 2);
+  }
+
+  if (world.stageIndex === 2 && farmer.state === 'chase' && farmer.lungeCooldown <= 0 && differenceX < 330) {
+    farmer.lunge = 0.9;
+    farmer.lungeCooldown = 10.5;
+    farmer.netSwipe = 0.6;
+    events.corner = true;
+  }
+
+  let speed = TUNING.farmerWalk;
+  let targetX = -120;
+  let targetY = 475;
+  if (farmer.state === 'chase') {
+    const gap = world.farmerPressure > 0 ? 18 : farmer.lunge > 0 ? 20 : 78;
+    targetX = turkey.x - gap;
+    targetY = turkey.y + (farmer.lunge > 0 ? 0 : 12);
+    speed = farmer.lunge > 0 ? TUNING.farmerLunge : TUNING.farmerChase + world.progress * 55;
+  } else if (farmer.state === 'search') {
+    targetX = farmer.lastX - 105;
+    targetY = farmer.lastY + 8;
+    speed = TUNING.farmerSearch;
+  }
+
+  const stepX = Math.max(-speed * dt, Math.min(speed * dt, targetX - farmer.x));
+  const stepY = Math.max(-speed * 0.72 * dt, Math.min(speed * 0.72 * dt, targetY - farmer.y));
+  farmer.x = Math.max(TUNING.farmerMinX, Math.min(TUNING.farmerMaxX, farmer.x + stepX));
+  farmer.y = Math.max(330, Math.min(590, farmer.y + stepY));
+  farmer.stride += Math.abs(stepX) * 0.045;
+
+  world.spotted = seesTurkey ? Math.min(1, world.spotted + dt * 1.7) : Math.max(0, world.spotted - dt * 0.85);
+
+  if (distance < TUNING.farmerCatch && !turkey.hidden && turkey.invulnerable <= 0) events.caught = true;
+  return events;
+}
