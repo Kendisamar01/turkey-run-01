@@ -1,20 +1,30 @@
-# Playtest notes — Fluent Pendulum iteration
+# Playtest notes — Fluent Pendulum rebuild
 
-Baseline run: served `game/` on 127.0.0.1:8123, opened in headless Chrome at 1280x800, pressed Enter, held Right/Up, used Space and Shift, then resized to 390x844. No console errors, no failed requests; every request stayed on localhost.
+Baseline run: served `game/` on `127.0.0.1:8123`, opened in headless Chrome at `1280x800`, pressed Enter, held Right/Up, used F, Shift and Space, restarted into portrait `390x844` at device scale 2, tapped HIDE, and loaded the staged kitchen shot. No console errors, no page errors, no failed requests, and no offsite resource URLs.
 
-Weakest points found:
+Final verification from `node tools/playtest.mjs`:
 
-1. The first two seconds of a run give no in-game onboarding: the controls live only on the title card, and a player who starts with Enter never sees them again.
-2. Feedback is mostly a text banner. There are no particles, no feather bursts, no dust, no tweened pickups, and a hit only flashes the whole screen briefly.
-3. The farmer is often off-screen (he starts at x=-260), so being caught can feel abrupt; there is no proximity heartbeat and no directional warning until he is almost on top of the turkey.
-4. Only one real power-up exists (dash) and hiding is passive. There is no player choice that changes the farmer's behaviour.
-5. The barnyard is the farmyard backdrop with two beams; the three stages do not read as distinct places in a screenshot.
-6. The action panels sit at the bottom edge and the control hint duplicates the title card, leaving the middle of the screen busy but the first-run teaching weak.
-7. At 390x844 the 16:9 world is letterboxed into a 390x219 band with huge empty margins; the HUD is unreadable on a phone.
-8. The cover screenshot leads with a red SPOTTED banner that covers the turkey; a clearer hero frame would show turkey, farmer, oven, knife, HUD, and a power-up together.
-9. Hazards repeat the same five objects; the kitchen has no stage-specific trap with a telegraph.
-10. Music is a fixed loop that does not react to stage or danger, and the end screen has no replay of the run's best moment.
+```text
+title status: Title screen. Press Enter or click to start the turkey escape.
+offsite requests: []
+desktop debug: move/decoy/dash/hide tutorial flags all true, one decoy active, 8 particles
+portrait canvas: css [390, 844], pixels [780, 1688]
+portrait debug after HIDE tap: tutorial.hide true, 12 particles
+kitchen staging: stage 'kitchen', shield 1, golden 3.4, farmer chasing, 56 particles
+problems: none
+```
 
-Design response: add a decoy mechanic, golden-corn multiplier, telegraphed steam vents and flying pans, particles and hit-stop, a first-run coach, per-stage music and responsive framing, then stage all four screenshots around the new mechanics.
+Design changes made in response to the baseline weaknesses:
 
-Final verification: desktop 1280x800 and portrait 390x844 (device scale 2) both stayed on localhost with `problems: none`. Debug state confirmed a decoy dropped (`decoys: 1`, `tutorial.decoy: true`), the farmer switched to `search`, and the portrait HIDE button set `tutorial.hide: true` without a console error. The barnyard staging query rendered with `stage: 'barnyard'`, one decoy, twelve particles, and `problems: none`. All four screenshots were regenerated at 1280x800 and two isolated `main.ts` builds produced byte-identical dossiers.
+1. Added a first-run coach that teaches move, hide, dash, decoy and the pumpkin shield, then dismisses itself.
+2. Added particles, rings, dust, feathers, dash streaks, hit-stop, screen shake and flash feedback.
+3. Added a farmer proximity heartbeat, behind-player warning, alert bubbles, lunge telegraph and stun after a shield save.
+4. Added a pumpkin shield pickup that absorbs exactly one farmer catch or hazard hit, plus golden corn and decoys as meaningful choices.
+5. Rebuilt all three backdrops as distinct farmyard, lantern barn and tiled kitchen scenes, with a back oven and checkered floor.
+6. Added stage-reactive synthesized music and new sounds for shield, shield break, rolling pin, steam, oven and stage changes.
+7. Replaced the letterboxed phone layout with a 560-logical-width portrait crop, readable compact HUD, shield indicator and large touch buttons.
+8. Staged the cover shot as a kitchen chase showing the turkey, farmer, oven, knife, pan, steam, rolling pin, shield, particles and HUD together.
+9. Added stage-specific hazards: telegraphed steam vents, fast pans, ovens and rolling pins alongside knives, pies and rakes.
+10. Rewrote every delivered game and tooling file in full for this rebuild round.
+
+All four screenshots were regenerated at `1280x800` with `node tools/capture.mjs` and checked as 1280x800 JPEGs. `MAKEFUN_OUTPUT_DIR=out node main.ts` validated every required game file and wrote `out/dossier.json`.

@@ -1,4 +1,4 @@
-import { TUNING, BEST_KEY } from './config.js';
+import { BEST_KEY, PALETTE, TUNING } from './config.js';
 import { createWorld, resetWorld, updateWorld, setBanner } from './world.js';
 import { createRenderer } from './renderer.js';
 import { createInput } from './input.js';
@@ -17,7 +17,7 @@ const staged = stageShot(world);
 
 let best = 0;
 try { best = Number(window.localStorage.getItem(BEST_KEY)) || 0; } catch { best = 0; }
-world.best = best;
+if (!staged) world.best = best;
 
 let runIndex = 0;
 let clock = 0;
@@ -28,11 +28,11 @@ let announcedScreen = '';
 function announce(screen) {
   const messages = {
     title: 'Title screen. Press Enter or click to start the turkey escape.',
-    play: 'Running. Dodge the farmer, knives and ovens. Space hides, Shift dashes, F drops a decoy.',
+    play: 'Running. Dodge the farmer, knives, ovens and steam. Space hides, Shift dashes, F drops a decoy.',
     paused: 'Paused. Press P or click to continue.',
     end: world.outcome === 'escaped' ? 'Escaped. Press R to run again.' : 'Caught. Press R to run again.'
   };
-  statusLine.textContent = messages[screen] || '';
+  if (statusLine) statusLine.textContent = messages[screen] || '';
 }
 
 function startRun() {
@@ -40,7 +40,7 @@ function startRun() {
   resetWorld(world, baseSeed + runIndex * 7919);
   world.best = best;
   audio.unlock();
-  audio.play('button');
+  audio.play('start');
   audio.setMood(0, 0);
   audio.startMusic();
 }
@@ -62,6 +62,7 @@ window.__gameDebug = () => ({
   farmer: { x: Math.floor(world.farmer.x), state: world.farmer.state },
   turkey: { x: Math.floor(world.turkey.x), y: Math.floor(world.turkey.y) },
   decoys: world.decoys.length,
+  shield: world.turkey.shield,
   golden: Number(world.power.golden.toFixed(2)),
   particles: world.particles.items.length,
   cooldowns: {
@@ -77,17 +78,19 @@ function handleEvents(events) {
   if (events.dash) audio.play('dash');
   if (events.decoy) audio.play('decoy');
   if (events.decoySeen) audio.play('decoySeen');
+  if (events.shield) audio.play('shield');
+  if (events.shieldBreak) audio.play('shieldBreak');
   if (events.golden) audio.play('golden');
-  if (events.panPass) audio.play('pan');
-  if (events.steamAlert) audio.play('steam');
-  if (events.heartbeat) audio.play('heartbeat');
-  if (events.spot) audio.play('spot');
-  if (events.corner) audio.play('spot');
-  if (events.hit) audio.play('hit');
   if (events.collect) audio.play('collect');
   if (events.near) audio.play('near');
+  if (events.heartbeat) audio.play('heartbeat');
+  if (events.spot || events.corner) audio.play('spot');
+  if (events.hit) audio.play('hit');
   if (events.knifePass) audio.play('knife');
+  if (events.panPass) audio.play('pan');
+  if (events.rollerPass) audio.play('roller');
   if (events.ovenPass) audio.play('oven');
+  if (events.steamAlert) audio.play('steam');
   if (events.stage) audio.play('stage');
   if (events.escaped) {
     saveBest();
@@ -104,7 +107,7 @@ function handleEvents(events) {
 function handleMenus() {
   if (input.consume('mute')) {
     const enabled = audio.toggle();
-    setBanner(world, enabled ? 'SOUND ON' : 'SOUND OFF', '', enabled ? '#7d9365' : '#f3bd57', 1.2);
+    setBanner(world, enabled ? 'SOUND ON' : 'SOUND OFF', '', enabled ? PALETTE.sage : PALETTE.gold, 1.2);
     if (enabled) audio.startMusic();
   }
   if (world.screen === 'play') {

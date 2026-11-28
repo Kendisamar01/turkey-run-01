@@ -42,7 +42,7 @@ export function leaf(ctx, x, y, size, angle, color) {
   ctx.quadraticCurveTo(0, -size * 0.62, size, 0);
   ctx.quadraticCurveTo(0, size * 0.62, -size, 0);
   ctx.fill();
-  ctx.strokeStyle = 'rgba(43,26,32,0.3)';
+  ctx.strokeStyle = 'rgba(43, 26, 32, 0.32)';
   ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.moveTo(-size, 0);
@@ -59,7 +59,7 @@ export function featherIcon(ctx, x, y, size, color) {
   ctx.beginPath();
   ctx.ellipse(0, 0, size * 0.38, size, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.strokeStyle = 'rgba(43,26,32,0.65)';
+  ctx.strokeStyle = 'rgba(43, 26, 32, 0.65)';
   ctx.lineWidth = 1.6;
   ctx.beginPath();
   ctx.moveTo(0, -size * 0.9);
@@ -68,8 +68,23 @@ export function featherIcon(ctx, x, y, size, color) {
   ctx.restore();
 }
 
+export function shieldIcon(ctx, x, y, size, color) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(0, -size);
+  ctx.quadraticCurveTo(size * 0.9, -size * 0.7, size * 0.9, 0);
+  ctx.quadraticCurveTo(size * 0.7, size * 0.72, 0, size);
+  ctx.quadraticCurveTo(-size * 0.7, size * 0.72, -size * 0.9, 0);
+  ctx.quadraticCurveTo(-size * 0.9, -size * 0.7, 0, -size);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
 export function keyCap(ctx, x, y, width, text) {
-  panel(ctx, x, y, width, 32, 'rgba(255,242,212,0.94)', '#6b3b4c', 7);
+  panel(ctx, x, y, width, 32, 'rgba(255, 242, 212, 0.95)', '#6b3b4c', 7);
   label(ctx, text, x + width / 2, y + 16, 15, '#41243a', 800, 'center');
 }
 

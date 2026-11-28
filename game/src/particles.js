@@ -18,15 +18,15 @@ export function emit(system, random, settings) {
   for (let index = 0; index < count; index += 1) {
     const direction = angle + (random() - 0.5) * spread;
     const speed = (settings.speed || 140) * (0.45 + random() * 0.85);
-    const ttl = (settings.life || 0.6) * (0.7 + random() * 0.6);
+    const lifetime = (settings.life || 0.6) * (0.7 + random() * 0.6);
     append(system, {
       kind: settings.kind || 'spark',
       x: settings.x + (random() - 0.5) * (settings.jitter || 0),
       y: settings.y + (random() - 0.5) * (settings.jitter || 0),
       vx: Math.cos(direction) * speed + (settings.vx || 0),
       vy: Math.sin(direction) * speed + (settings.vy || 0),
-      life: ttl,
-      ttl,
+      life: lifetime,
+      ttl: lifetime,
       size: (settings.size || 6) * (0.65 + random() * 0.8),
       color: colors[index % colors.length],
       gravity: settings.gravity || 0,
@@ -41,12 +41,16 @@ export function emitRing(system, x, y, color, size) {
   append(system, {
     kind: 'ring',
     x, y,
-    vx: 0, vy: 0,
-    life: 0.42, ttl: 0.42,
+    vx: 0,
+    vy: 0,
+    life: 0.42,
+    ttl: 0.42,
     size: size || 24,
     color,
-    gravity: 0, drag: 0,
-    rotation: 0, spin: 0
+    gravity: 0,
+    drag: 0,
+    rotation: 0,
+    spin: 0
   });
 }
 
@@ -54,7 +58,7 @@ export function emitFeathers(system, random, x, y) {
   emit(system, random, {
     kind: 'feather',
     x, y,
-    count: 13,
+    count: 14,
     colors: ['#fff2d4', '#d8a24a', '#a8472d', '#e97835'],
     speed: 210,
     life: 1.1,
@@ -62,14 +66,14 @@ export function emitFeathers(system, random, x, y) {
     gravity: 280,
     drag: 1.1
   });
-  emitRing(system, x, y, '#ff5d53', 34);
+  emitRing(system, x, y, '#ff5d53', 36);
 }
 
 export function emitGold(system, random, x, y) {
   emit(system, random, {
     kind: 'spark',
     x, y,
-    count: 20,
+    count: 22,
     colors: ['#fff2d4', '#f3bd57', '#ffd98a'],
     speed: 190,
     life: 0.7,
@@ -77,7 +81,37 @@ export function emitGold(system, random, x, y) {
     gravity: -40,
     drag: 1.8
   });
-  emitRing(system, x, y, '#f3bd57', 30);
+  emitRing(system, x, y, '#f3bd57', 32);
+}
+
+export function emitShield(system, random, x, y) {
+  emit(system, random, {
+    kind: 'spark',
+    x, y,
+    count: 24,
+    colors: ['#ffe08a', '#e97835', '#fff2d4'],
+    speed: 240,
+    life: 0.8,
+    size: 7,
+    gravity: 60,
+    drag: 1.2
+  });
+  emitRing(system, x, y, '#f3bd57', 46);
+  emitRing(system, x, y, '#e97835', 30);
+}
+
+export function emitDust(system, random, x, y, colors) {
+  emit(system, random, {
+    kind: 'dust',
+    x, y,
+    count: 12,
+    colors: colors || ['#fff2d4', '#d8a24a', '#7d9365'],
+    speed: 120,
+    life: 0.7,
+    size: 8,
+    gravity: -40,
+    drag: 1.5
+  });
 }
 
 export function resetParticles(system) {

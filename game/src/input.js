@@ -1,3 +1,18 @@
+const KEY_ACTIONS = Object.freeze({
+  ArrowLeft: 'left', KeyA: 'left',
+  ArrowRight: 'right', KeyD: 'right',
+  ArrowUp: 'up', KeyW: 'up',
+  ArrowDown: 'down', KeyS: 'down',
+  Space: 'hide',
+  ShiftLeft: 'dash', ShiftRight: 'dash',
+  KeyF: 'decoy', KeyE: 'decoy',
+  Enter: 'confirm', NumpadEnter: 'confirm',
+  Escape: 'pause', KeyP: 'pause',
+  KeyR: 'restart', KeyM: 'mute'
+});
+
+const HELD_ACTIONS = Object.freeze(['left', 'right', 'up', 'down', 'hide', 'dash']);
+
 export function createInput(canvas, toLogical) {
   const held = new Set();
   const pressed = new Set();
@@ -5,41 +20,19 @@ export function createInput(canvas, toLogical) {
 
   function remember(event, action) {
     if (!event.repeat) pressed.add(action);
-    held.add(action);
+    if (HELD_ACTIONS.includes(action)) held.add(action);
   }
 
   function onKeyDown(event) {
-    const key = event.code || event.key;
-    const map = {
-      ArrowLeft: 'left', KeyA: 'left',
-      ArrowRight: 'right', KeyD: 'right',
-      ArrowUp: 'up', KeyW: 'up',
-      ArrowDown: 'down', KeyS: 'down',
-      Space: 'hide',
-      ShiftLeft: 'dash', ShiftRight: 'dash',
-      KeyF: 'decoy', KeyE: 'decoy',
-      Enter: 'confirm', NumpadEnter: 'confirm',
-      Escape: 'pause', KeyP: 'pause',
-      KeyR: 'restart', KeyM: 'mute'
-    };
-    const action = map[key];
+    const action = KEY_ACTIONS[event.code || event.key];
     if (!action) return;
     event.preventDefault();
     remember(event, action);
   }
 
   function onKeyUp(event) {
-    const key = event.code || event.key;
-    const map = {
-      ArrowLeft: 'left', KeyA: 'left',
-      ArrowRight: 'right', KeyD: 'right',
-      ArrowUp: 'up', KeyW: 'up',
-      ArrowDown: 'down', KeyS: 'down',
-      Space: 'hide',
-      ShiftLeft: 'dash', ShiftRight: 'dash'
-    };
-    const action = map[key];
-    if (action) held.delete(action);
+    const action = KEY_ACTIONS[event.code || event.key];
+    if (action && HELD_ACTIONS.includes(action)) held.delete(action);
   }
 
   function updatePointer(event) {
@@ -94,7 +87,9 @@ export function createInput(canvas, toLogical) {
       pointer.clicked = false;
       return true;
     },
-    clear() { pressed.clear(); pointer.clicked = false; },
-    endFrame() { pressed.clear(); pointer.clicked = false; }
+    endFrame() {
+      pressed.clear();
+      pointer.clicked = false;
+    }
   };
 }

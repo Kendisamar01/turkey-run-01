@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const puppeteer = require('/workspace/node_modules/puppeteer');
 const port = process.env.CAPTURE_PORT || '8123';
+const base = `http://127.0.0.1:${port}`;
 
 const browser = await puppeteer.launch({
   headless: true,
@@ -21,37 +22,56 @@ try {
   page.on('requestfailed', (request) => problems.push(`request: ${request.url()}`));
 
   await page.setViewport({ width: 1280, height: 800, deviceScaleFactor: 1 });
-  await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'networkidle0' });
+  await page.setCacheEnabled(false);
+  await page.goto(`${base}/`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__shotReady === true, { timeout: 15000 });
   console.log('title status:', await page.$eval('#status', (node) => node.textContent));
-  console.log('requests:', await page.evaluate(() => performance.getEntriesByType('resource').map((item) => item.name)));
+  const resources = await page.evaluate(() => performance.getEntriesByType('resource').map((item) => item.name));
+  console.log('offsite requests:', resources.filter((url) => !url.startsWith(base)));
 
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => document.querySelector('#status').textContent.startsWith('Running'), { timeout: 5000 });
-  console.log('play status:', await page.$eval('#status', (node) => node.textContent));
   await page.keyboard.down('ArrowRight');
   await page.keyboard.down('ArrowUp');
-  await new Promise((resolve) => setTimeout(resolve, 900));
+  await new Promise((resolve) => setTimeout(resolve, 700));
   await page.keyboard.up('ArrowUp');
-  await page.keyboard.press('KeyF');
+  await page.keyboard.press('f');
   await page.waitForFunction(() => window.__gameDebug().decoys > 0, { timeout: 3000 });
-  await page.keyboard.press('Space');
   await page.keyboard.press('Shift');
-  await new Promise((resolve) => setTimeout(resolve, 1400));
+  await new Promise((resolve) => setTimeout(resolve, 80));
+  await page.keyboard.press('Space');
+  await new Promise((resolve) => setTimeout(resolve, 900));
   await page.keyboard.up('ArrowRight');
-  console.log('status after moving:', await page.$eval('#status', (node) => node.textContent));
-  console.log('debug after abilities:', await page.evaluate(() => window.__gameDebug()));
+  const desktop = await page.evaluate(() => window.__gameDebug());
+  console.log('desktop debug:', desktop);
+  if (!desktop.tutorial.move || !desktop.tutorial.hide || !desktop.tutorial.dash || !desktop.tutorial.decoy) {
+    throw new Error('desktop tutorial did not register every input');
+  }
 
+  await page.keyboard.press('p');
+  await page.waitForFunction(() => window.__gameDebug().screen === 'paused', { timeout: 3000 });
+  await page.keyboard.press('r');
+  await page.waitForFunction(() => window.__gameDebug().screen === 'play' && window.__gameDebug().distance < 20, { timeout: 3000 });
   await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2 });
   await new Promise((resolve) => setTimeout(resolve, 400));
   console.log('portrait canvas:', await page.$eval('#game', (node) => {
     const bounds = node.getBoundingClientRect();
     return { css: [Math.round(bounds.width), Math.round(bounds.height)], pixels: [node.width, node.height] };
   }));
-  await page.mouse.click(56, 594);
-  await new Promise((resolve) => setTimeout(resolve, 200));
-  console.log('debug after mobile tap:', await page.evaluate(() => window.__gameDebug()));
+  await page.mouse.click(58, 651);
+  await new Promise((resolve) => setTimeout(resolve, 180));
+  const mobile = await page.evaluate(() => window.__gameDebug());
+  console.log('portrait debug after HIDE tap:', mobile);
+  if (!mobile.tutorial.hide) throw new Error('portrait HIDE button did not fire');
+
+  await page.goto(`${base}/?shot=kitchen&seed=7`, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => window.__shotReady === true, { timeout: 15000 });
+  const staged = await page.evaluate(() => window.__gameDebug());
+  console.log('kitchen staging:', staged);
+  if (staged.shield !== 1 || staged.stage !== 'kitchen') throw new Error('kitchen staging missing shield');
+
   console.log('problems:', problems.length ? problems : 'none');
+  if (problems.length) throw new Error(`playtest problems: ${problems.join(' | ')}`);
 } finally {
   await browser.close();
 }

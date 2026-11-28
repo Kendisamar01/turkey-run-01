@@ -30,23 +30,26 @@ export function createRenderer(canvas) {
     }
     portrait = cssHeight > cssWidth * 1.18;
     if (portrait) {
-      scale = (width / VIEW.width) * TUNING.portraitZoom;
+      scale = cssWidth / TUNING.portraitWidth;
       offsetX = 0;
-      offsetY = Math.max(0, (height - VIEW.height * scale) / 2);
+      offsetY = (cssHeight - VIEW.height * scale) / 2;
       cameraX = TUNING.minX - 16;
     } else {
-      scale = Math.min(width / VIEW.width, height / VIEW.height);
-      offsetX = (width - VIEW.width * scale) / 2;
-      offsetY = (height - VIEW.height * scale) / 2;
+      scale = Math.min(cssWidth / VIEW.width, cssHeight / VIEW.height);
+      offsetX = (cssWidth - VIEW.width * scale) / 2;
+      offsetY = (cssHeight - VIEW.height * scale) / 2;
       cameraX = 0;
     }
   }
 
   function toLogical(event) {
     const bounds = canvas.getBoundingClientRect();
-    const x = (event.clientX - bounds.left) * ratio - offsetX;
-    const y = (event.clientY - bounds.top) * ratio - offsetY;
-    return { x: x / scale + cameraX, y: y / scale };
+    const xCss = event.clientX - bounds.left;
+    const yCss = event.clientY - bounds.top;
+    return {
+      x: (xCss - offsetX) / scale + cameraX,
+      y: (yCss - offsetY) / scale
+    };
   }
 
   function mobileButtonAt(point) {

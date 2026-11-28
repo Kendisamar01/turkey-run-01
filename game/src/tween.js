@@ -4,12 +4,13 @@ export function clamp01(value) {
 
 export function easeOutCubic(value) {
   const t = clamp01(value);
-  return 1 - (1 - t) * (1 - t) * (1 - t);
+  const inverse = 1 - t;
+  return 1 - inverse * inverse * inverse;
 }
 
 export function easeOutBack(value) {
   const t = clamp01(value);
-  const overshoot = 2.2;
+  const overshoot = 2.1;
   return 1 + (overshoot + 1) * Math.pow(t - 1, 3) + overshoot * Math.pow(t - 1, 2);
 }
 

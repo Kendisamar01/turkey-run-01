@@ -3,7 +3,7 @@ import { createRandom } from './random.js';
 import { createTurkey, resetTurkey, updateTurkey } from './turkey-motion.js';
 import { createFarmer, resetFarmer, updateFarmer } from './farmer-ai.js';
 import { createHazards, resetHazards, updateHazards } from './hazards.js';
-import { createParticles, emit, emitFeathers, emitGold, resetParticles, updateParticles } from './particles.js';
+import { createParticles, emit, emitDust, emitFeathers, emitGold, emitShield, resetParticles, updateParticles } from './particles.js';
 
 export function setBanner(world, text, sub, color, duration) {
   world.banner.text = text;
@@ -15,18 +15,39 @@ export function setBanner(world, text, sub, color, duration) {
 
 export function createWorld(seed = 1) {
   const world = {
-    seed, random: createRandom(seed), screen: 'title', staged: false,
-    distance: 0, score: 0, lives: TUNING.lives, elapsed: 0,
-    speed: TUNING.baseSpeed, scroll: TUNING.scrollBase,
-    progress: 0, stage: STAGES[0], stageIndex: 0,
-    spotted: 0, farmerPressure: 0, flash: 0, shake: 0,
-    outcome: null, corns: 0, nearMisses: 0,
-    particles: createParticles(), decoys: [],
+    seed,
+    random: createRandom(seed),
+    screen: 'title',
+    staged: false,
+    distance: 0,
+    score: 0,
+    best: 0,
+    lives: TUNING.lives,
+    elapsed: 0,
+    speed: TUNING.baseSpeed,
+    scroll: TUNING.scrollBase,
+    progress: 0,
+    stage: STAGES[0],
+    stageIndex: 0,
+    spotted: 0,
+    farmerPressure: 0,
+    flash: 0,
+    shake: 0,
+    outcome: null,
+    corns: 0,
+    nearMisses: 0,
+    decoys: [],
+    particles: createParticles(),
     power: { golden: 0, decoyCooldown: 0 },
     tutorial: { used: {}, dismissed: false },
-    hitStop: 0, farmerBeat: 0, scorePop: 0, trailClock: 0,
+    hitStop: 0,
+    farmerBeat: 0,
+    scorePop: 0,
+    trailClock: 0,
     banner: { text: '', sub: '', color: PALETTE.cream, timer: 0, duration: 1 },
-    turkey: createTurkey(), farmer: createFarmer(), hazards: createHazards()
+    turkey: createTurkey(),
+    farmer: createFarmer(),
+    hazards: createHazards()
   };
   resetWorld(world, seed);
   world.screen = 'title';
@@ -64,10 +85,10 @@ export function resetWorld(world, seed) {
   world.scorePop = 0;
   world.trailClock = 0;
   resetParticles(world.particles);
-  setBanner(world, 'RUN!', 'The feast is at the far end', PALETTE.gold, 2.2);
   resetTurkey(world.turkey);
   resetFarmer(world.farmer);
   resetHazards(world.hazards);
+  setBanner(world, 'RUN!', 'The feast is 900 m away', PALETTE.gold, 2.2);
 }
 
 export function finishRun(world, outcome) {
@@ -100,9 +121,11 @@ export function updateWorld(world, input, dt) {
   world.power.golden = Math.max(0, world.power.golden - dt);
   world.power.decoyCooldown = Math.max(0, world.power.decoyCooldown - dt);
   world.trailClock -= dt;
-  if (!world.tutorial.dismissed && (world.elapsed > TUNING.tutorialTime || Object.keys(world.tutorial.used).length >= 3)) {
+
+  if (!world.tutorial.dismissed && (world.elapsed > TUNING.tutorialTime || Object.keys(world.tutorial.used).length >= 4)) {
     world.tutorial.dismissed = true;
   }
+
   updateParticles(world.particles, dt);
   for (let index = world.decoys.length - 1; index >= 0; index -= 1) {
     world.decoys[index].life -= dt;
@@ -121,7 +144,7 @@ export function updateWorld(world, input, dt) {
     world.stage = nextStage;
     world.stageIndex = nextIndex;
     events.stage = true;
-    setBanner(world, nextStage.name, nextStage.blurb, PALETTE.gold, 2.6);
+    setBanner(world, nextStage.name, nextStage.blurb, nextStage.color, 2.6);
   }
 
   Object.assign(events, updateTurkey(world.turkey, input, world, dt));
@@ -131,18 +154,23 @@ export function updateWorld(world, input, dt) {
   if ((world.turkey.dashTimer > 0 || world.power.golden > 0) && world.trailClock <= 0) {
     world.trailClock = 0.045;
     emit(world.particles, world.random, {
-      x: world.turkey.x - 34, y: world.turkey.y + (world.random() - 0.5) * 60,
-      count: 2, speed: 70, angle: Math.PI, spread: 0.8, life: 0.42, size: 5,
+      x: world.turkey.x - 34,
+      y: world.turkey.y + (world.random() - 0.5) * 60,
+      count: 2,
+      speed: 70,
+      angle: Math.PI,
+      spread: 0.8,
+      life: 0.42,
+      size: 5,
       colors: world.power.golden > 0 ? ['#f3bd57', '#ffe08a'] : ['#fff2d4', '#e97835'],
-      kind: 'streak', gravity: 30, drag: 2.4
+      kind: 'streak',
+      gravity: 30,
+      drag: 2.4
     });
   }
 
   if (events.hide) {
-    emit(world.particles, world.random, {
-      x: world.turkey.x - 14, y: world.turkey.y + 40, count: 12, speed: 110,
-      life: 0.7, size: 9, kind: 'dust', colors: ['#d8a24a', '#f6dfb2'], gravity: -30
-    });
+    emitDust(world.particles, world.random, world.turkey.x - 14, world.turkey.y + 40, ['#d8a24a', '#f6dfb2']);
     setBanner(world, 'HIDDEN!', 'The farmer lost your trail', PALETTE.sage, 1.5);
   }
   if (events.dash) setBanner(world, 'GOBBLE SPRINT!', 'Put distance between you and the net', PALETTE.gold, 1.3);
@@ -157,6 +185,23 @@ export function updateWorld(world, input, dt) {
     world.score += 120;
     world.scorePop = 1;
     setBanner(world, 'GOLDEN CORN!', 'Double score for a few seconds', PALETTE.gold, 1.9);
+  }
+  if (events.shield) {
+    world.score += 100;
+    world.scorePop = 1;
+    setBanner(world, 'PUMPKIN SHIELD!', 'One nasty surprise is about to miss', PALETTE.gold, 2.0);
+  }
+  if (events.shieldBreak) {
+    world.turkey.shield = 0;
+    world.turkey.shieldFlash = TUNING.shieldGlow;
+    world.turkey.invulnerable = 0.9;
+    world.farmerPressure = 1.4;
+    world.flash = 0.35;
+    world.shake = 0.8;
+    world.hitStop = TUNING.hitStop;
+    world.farmer.stun = Math.max(world.farmer.stun, 0.9);
+    emitShield(world.particles, world.random, world.turkey.x, world.turkey.y - 10);
+    setBanner(world, 'SHIELD SAVED YOU!', 'That was your free pass', PALETTE.gold, 1.8);
   }
   if (events.spot) {
     world.shake = Math.max(world.shake, 0.45);
@@ -189,12 +234,9 @@ export function updateWorld(world, input, dt) {
       spread: 1.2, life: 0.35, size: 5, colors: ['#fff2d4'], kind: 'streak'
     });
   }
-  if (events.heartbeat && world.farmerBeat <= 0) {
-    world.farmerBeat = 0.72;
-  }
+  if (events.heartbeat && world.farmerBeat <= 0) world.farmerBeat = 0.72;
   if (events.panPass) emit(world.particles, world.random, {
-    x: 1330, y: 500, count: 5, speed: 80, life: 0.5, size: 5,
-    colors: ['#c7d3d3'], kind: 'spark'
+    x: 1320, y: 500, count: 5, speed: 80, life: 0.5, size: 5, colors: ['#c7d3d3'], kind: 'spark'
   });
 
   if (world.distance >= TUNING.finishDistance) {

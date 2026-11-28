@@ -19,7 +19,7 @@ function drawFeather(ctx, particle, alpha) {
   ctx.beginPath();
   ctx.ellipse(0, 0, particle.size * 0.42, particle.size, 0.2, 0, Math.PI * 2);
   ctx.fill();
-  ctx.strokeStyle = 'rgba(43,26,32,0.5)';
+  ctx.strokeStyle = 'rgba(43, 26, 32, 0.5)';
   ctx.lineWidth = 1.4;
   ctx.beginPath();
   ctx.moveTo(0, -particle.size * 0.9);
